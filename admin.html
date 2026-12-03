@@ -798,6 +798,27 @@
     .form-group label, .stat-card small { color: var(--text-muted); }
     .admin-login-wrap { box-shadow: 0 12px 36px rgba(91,55,34,.12); }
     .toast { background: #fffaf2; color: var(--text-main); border-color: var(--brand-yellow); }
+    .manual-modal { display:none; position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.78); padding:18px; overflow:auto; }
+    .manual-modal.open { display:flex; align-items:flex-start; justify-content:center; }
+    .manual-dialog { width:min(820px,100%); margin:auto; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:0 20px 70px #0009; }
+    .manual-heading,.manual-total,.manual-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .manual-heading { margin-bottom:16px; }
+    .manual-heading h3 { color:var(--brand-yellow); font-size:1.6rem; }
+    .manual-fields,.manual-custom-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+    .manual-dialog label { display:flex; flex-direction:column; gap:5px; color:var(--text-muted); font-size:.8rem; font-weight:700; min-width:0; }
+    .manual-dialog input,.manual-dialog select,.manual-dialog textarea { width:100%; min-width:0; background:var(--bg-elevated); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:10px; }
+    .manual-add-row { display:flex; align-items:end; gap:10px; margin:12px 0; }
+    .manual-add-row label { flex:1; }
+    .manual-custom-row { grid-template-columns:2fr 1fr .6fr auto; align-items:end; }
+    .manual-items { border:1px solid var(--border); border-radius:10px; padding:10px; margin:14px 0; }
+    .manual-item { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding:8px 2px; border-bottom:1px solid var(--border); font-size:.86rem; }
+    .manual-item:last-child { border-bottom:0; }
+    .manual-total { padding:12px 0; border-top:1px solid var(--border); font-size:1.05rem; }
+    .manual-total strong { color:var(--brand-yellow); font-size:1.3rem; }
+    .manual-notes { margin:12px 0; }
+    .manual-actions { justify-content:flex-end; flex-wrap:wrap; }
+    .manual-help { color:var(--text-muted); font-size:.75rem; margin-top:10px; }
+    @media (max-width:640px) { .manual-fields,.manual-custom-row { grid-template-columns:1fr 1fr; } .manual-add-row { align-items:stretch; flex-direction:column; } .manual-actions button { flex:1; } }
     code { color: var(--brand-red-dark); }
     @media (max-width: 640px) {
       .topbar { padding: 10px 12px; }
@@ -843,7 +864,7 @@
 
           <button class="btn-secondary" onclick="syncOrders()">🔄 Actualizar</button>
           <button class="btn-secondary" onclick="adminLogout()">Cerrar sesión</button>
-          <button class="btn-primary" onclick="seedSampleOrder()">+ Nueva Orden Demo</button>
+          <button class="btn-primary" onclick="openManualOrder()">+ Pedido manual</button>
         </div>
       </div>
 
@@ -854,6 +875,32 @@
       <div id="admin-orders-area">
         <div class="stats-grid" id="admin-stats"></div>
         <div class="kanban-board" id="kanban-board"></div>
+      </div>
+      <div id="manual-order-modal" class="manual-modal" aria-hidden="true">
+        <div class="manual-dialog">
+          <div class="manual-heading"><h3>Crear pedido manual</h3><button type="button" class="mini-btn" onclick="closeManualOrder()">✕ Cerrar</button></div>
+          <form id="manual-order-form" onsubmit="saveManualOrder(event)">
+            <div class="manual-fields">
+              <label>Nombre del cliente<input id="manual-customer" maxlength="120" required placeholder="Nombre y apellido"></label>
+              <label>Teléfono<input id="manual-phone" maxlength="30" placeholder="809-000-0000"></label>
+              <label>Tipo de pedido<select id="manual-delivery"><option value="Local">Consumo en local</option><option value="Pickup">Recoger</option><option value="Delivery">Delivery</option></select></label>
+              <label>Dirección / mesa<input id="manual-address" maxlength="250" placeholder="Dirección o número de mesa"></label>
+              <label>Forma de pago<select id="manual-payment"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Por cobrar</option></select></label>
+            </div>
+            <div class="manual-add-row"><label>Producto del menú<select id="manual-product"></select></label><button class="btn-secondary" type="button" onclick="addManualProduct()">Agregar producto</button></div>
+            <div class="manual-custom-row">
+              <label>Producto personalizado<input id="manual-custom-name" maxlength="120" placeholder="Ej. Extra de queso"></label>
+              <label>Precio RD$<input id="manual-custom-price" type="number" min="0.01" step="0.01" placeholder="0.00"></label>
+              <label>Cant.<input id="manual-custom-qty" type="number" min="1" max="99" step="1" value="1"></label>
+              <button class="btn-secondary" type="button" onclick="addManualCustom()">Agregar personalizado</button>
+            </div>
+            <div id="manual-items" class="manual-items">Agrega productos para comenzar.</div>
+            <label class="manual-notes">Notas<textarea id="manual-notes" rows="2" maxlength="500" placeholder="Indicaciones especiales"></textarea></label>
+            <div class="manual-total"><span>Total del pedido</span><strong id="manual-total">RD$ 0</strong></div>
+            <div class="manual-actions"><button class="btn-secondary" type="button" onclick="closeManualOrder()">Cancelar</button><button class="btn-primary" type="submit">Guardar pedido y enviar a cocina</button></div>
+            <p class="manual-help">El pedido se guardará en el sistema y aparecerá en el panel y en la pantalla de cocina.</p>
+          </form>
+        </div>
       </div>
       <div id="admin-products-area" class="admin-hidden">
         <div class="products-layout">
@@ -1299,15 +1346,14 @@
         total: 800, created_at: new Date().toISOString(), updated_at: new Date().toISOString()
       };
       if (sbClient) {
-        const { data, error } = await sbClient.from("orders")
-          .insert({ order_data: sample })
-          .select("id, created_at, order_data").single();
+        const { error } = await sbClient.from("orders")
+          .insert({ order_data: sample });
         if (error) {
           console.error("Error creando orden de prueba:", error);
           showToast("No se pudo guardar la orden de prueba");
           return;
         }
-        upsertOrderLocal(normalizeOrderRow(data));
+        await syncOrders();
       } else {
         upsertOrderLocal(sample);
         showToast("Orden de prueba creada solo en este dispositivo");
@@ -1540,6 +1586,7 @@
 
     let adminProducts = [];
     let adminCategories = [];
+    let manualOrderItems = [];
 
     function showAdminLogin(message="") {
       document.getElementById("admin-login").classList.remove("admin-hidden");
@@ -1584,6 +1631,79 @@
       saveLocalOrders();
       renderAdmin();
       showAdminLogin("Sesión cerrada.");
+    }
+
+    function openManualOrder() {
+      manualOrderItems = [];
+      document.getElementById("manual-order-form").reset();
+      document.getElementById("manual-items").textContent = "Agrega productos para comenzar.";
+      document.getElementById("manual-total").textContent = formatRD(0);
+      renderManualProductOptions();
+      document.getElementById("manual-order-modal").classList.add("open");
+      document.getElementById("manual-order-modal").setAttribute("aria-hidden", "false");
+    }
+    function closeManualOrder() {
+      document.getElementById("manual-order-modal").classList.remove("open");
+      document.getElementById("manual-order-modal").setAttribute("aria-hidden", "true");
+    }
+    function renderManualProductOptions() {
+      const select = document.getElementById("manual-product");
+      const available = adminProducts.filter(p => p.is_active && p.is_available);
+      select.innerHTML = '<option value="">Selecciona un producto…</option>' + available.map(p =>
+        '<option value="' + escapeAdminHtml(p.id) + '">' + escapeAdminHtml(p.name) + ' — ' + formatRD(p.price) + '</option>').join("");
+    }
+    function addManualProduct() {
+      const id = document.getElementById("manual-product").value;
+      const p = adminProducts.find(item => item.id === id && item.is_active && item.is_available);
+      if (!p) { showToast("Selecciona un producto disponible."); return; }
+      const old = manualOrderItems.find(item => item.id === p.id);
+      if (old) old.qty += 1; else manualOrderItems.push({id:p.id,name:p.name,price:Number(p.price),qty:1});
+      renderManualItems();
+    }
+    function addManualCustom() {
+      const name = document.getElementById("manual-custom-name").value.trim();
+      const price = Number(document.getElementById("manual-custom-price").value);
+      const qty = Number(document.getElementById("manual-custom-qty").value);
+      if (!name || !Number.isFinite(price) || price <= 0 || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+        showToast("Completa nombre, precio y cantidad válida."); return;
+      }
+      manualOrderItems.push({id:"custom-"+crypto.randomUUID(),name,price,qty,custom:true});
+      document.getElementById("manual-custom-name").value = "";
+      document.getElementById("manual-custom-price").value = "";
+      document.getElementById("manual-custom-qty").value = "1";
+      renderManualItems();
+    }
+    function removeManualItem(index) { manualOrderItems.splice(index,1); renderManualItems(); }
+    function renderManualItems() {
+      const target = document.getElementById("manual-items");
+      target.innerHTML = manualOrderItems.length ? manualOrderItems.map((item,index) =>
+        '<div class="manual-item"><span><strong>' + escapeAdminHtml(item.qty + " × " + item.name) + '</strong><small style="display:block;color:var(--text-muted)">' + formatRD(item.price) + ' c/u</small></span><strong>' + formatRD(item.price * item.qty) + '</strong><button type="button" class="mini-btn" onclick="removeManualItem(' + index + ')">Quitar</button></div>'
+      ).join("") : "Agrega productos para comenzar.";
+      document.getElementById("manual-total").textContent = formatRD(manualOrderItems.reduce((sum,item)=>sum+item.price*item.qty,0));
+    }
+    async function saveManualOrder(event) {
+      event.preventDefault();
+      if (!sbClient) { showToast("No hay conexión con el servidor."); return; }
+      if (!manualOrderItems.length) { showToast("Agrega al menos un producto."); return; }
+      const now = new Date().toISOString();
+      const order = {
+        id:generateOrderCode(), tracking_token:crypto.randomUUID(),
+        customer_name:document.getElementById("manual-customer").value.trim(),
+        customer_phone:document.getElementById("manual-phone").value.trim(),
+        delivery_type:document.getElementById("manual-delivery").value,
+        address:document.getElementById("manual-address").value.trim(),
+        payment_method:document.getElementById("manual-payment").value,
+        notes:document.getElementById("manual-notes").value.trim(),
+        status:"recibida", items:manualOrderItems.map(item=>({...item})),
+        total:manualOrderItems.reduce((sum,item)=>sum+item.price*item.qty,0),
+        created_at:now,updated_at:now,source:"admin_manual"
+      };
+      const {error}=await sbClient.from("orders").insert({order_data:order});
+      if(error){console.error("Error guardando pedido manual:",error);showToast("No se pudo guardar el pedido. Inténtalo de nuevo.");return;}
+      closeManualOrder();
+      await syncOrders();
+      playChime();
+      showToast("Pedido "+order.id+" guardado y enviado a cocina.");
     }
 
     function showAdminTab(tab) {
