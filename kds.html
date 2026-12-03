@@ -1472,6 +1472,8 @@
     }
 
     function showKdsLogin(message = "") {
+      orders = [];
+      saveLocalOrders();
       document.getElementById("view-kds").style.display = "none";
       const logout = document.getElementById("kds-logout");
       if (logout) logout.style.display = "none";
