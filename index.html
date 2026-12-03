@@ -894,7 +894,7 @@
       { key: "entregada", label: "Entregada", badgeColor: "#a855f7" }
     ];
 
-    const MENU_ITEMS = [
+    let MENU_ITEMS = [
       // HAMBURGER
       { id: "h1", category: "Hamburger", name: "Hamburger", price: 280 },
       { id: "h2", category: "Hamburger", name: "Cheese Burger", price: 320 },
@@ -1059,6 +1059,7 @@
     function addToCart(itemId) {
       const prod = MENU_ITEMS.find((m) => m.id === itemId);
       if (!prod) return;
+      if (prod.is_available === false) { showToast("Este producto está agotado por el momento."); return; }
       const existing = cart.find((c) => c.id === itemId);
       if (existing) {
         existing.qty += 1;
@@ -1130,6 +1131,27 @@
       renderMenu();
     }
 
+    async function loadMenuItemsFromSupabase() {
+      if (!sbClient) return;
+      const { data, error } = await sbClient.from("products")
+        .select("id,name,price,is_available,categories(name)")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+      if (error) {
+        console.warn("No se pudo cargar el menú centralizado; se conserva el menú local.", error);
+        return;
+      }
+      MENU_ITEMS = (data || []).map(item => ({
+        id: item.id,
+        name: item.name,
+        price: Number(item.price),
+        category: item.categories?.name || "Otros",
+        is_available: item.is_available !== false
+      }));
+      renderCategories();
+      renderMenu();
+    }
+
     function renderMenu() {
       const search = document.getElementById("menu-search");
       const container = document.getElementById("menu-container");
@@ -1167,7 +1189,7 @@
                   </div>
                   <div class="menu-card-footer">
                     <span class="price-tag">${formatRD(item.price)}</span>
-                    <button class="add-btn" onclick="addToCart('${item.id}')">+ Agregar</button>
+                    <button class="add-btn" ${item.is_available === false ? "disabled" : ""} onclick="addToCart('${item.id}')">${item.is_available === false ? "Agotado" : "+ Agregar"}</button>
                   </div>
                 </article>`
               )
@@ -1513,6 +1535,7 @@
           sbChannel = null;
         }
         sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        await loadMenuItemsFromSupabase();
         await syncOrders();
 
         sbChannel = sbClient
