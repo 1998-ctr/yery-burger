@@ -729,34 +729,17 @@
 </head>
 <body>
   <header class="topbar">
-    <a href="#" class="brand-logo" onclick="switchView('cliente'); return false;">
-      <div class="logo-badge">
-        <span class="yb-name">Yery Burger</span>
-        <span class="yb-tag">A TU GUSTO</span>
-      </div>
-      <div class="brand-meta">
-        <strong>San Cristóbal, RD</strong>
-        <span>Tel/WA: 809-527-4189 • @yeryburger</span>
-      </div>
+    <a href="./" class="brand-logo">
+      <div class="logo-badge"><span class="yb-name">Yery Burger</span><span class="yb-tag">A TU GUSTO</span></div>
+      <div class="brand-meta"><strong>San Cristóbal, RD</strong><span>Tel/WA: 809-527-4189 • @yeryburger</span></div>
     </a>
-
-    <nav class="nav-switcher" aria-label="Vistas del sistema">
-      <button class="nav-btn active" id="tab-cliente" onclick="switchView('cliente')">🍔 Vista Cliente</button>
-      <button class="nav-btn" id="tab-admin" onclick="switchView('admin')">📊 Panel Admin</button>
-      <button class="nav-btn" id="tab-kds" onclick="switchView('kds')">👨‍🍳 Cocina KDS</button>
-    </nav>
-
     <div class="top-actions">
       <button class="status-pill" onclick="openSupabaseModal()" title="Configurar conexión Supabase">
-        <span class="dot" id="conn-dot"></span>
-        <span id="conn-label">Conectando...</span>
+        <span class="dot" id="conn-dot"></span><span id="conn-label">Conectando...</span>
       </button>
-      <button class="cart-trigger" onclick="toggleCart(true)">
-        🛒 Pedido (<span id="cart-count">0</span>)
-      </button>
+      <button class="cart-trigger" onclick="toggleCart(true)">🛒 Pedido (<span id="cart-count">0</span>)</button>
     </div>
   </header>
-
   <!-- HERO -->
   <section class="hero">
     <div class="container hero-grid">
@@ -789,12 +772,12 @@
     </div>
   </section>
 
+
   <!-- VISTA CLIENTE -->
   <main id="view-cliente" class="view-section active">
     <div class="container" id="menu-anchor">
       <div class="controls-bar">
         <input type="text" id="menu-search" class="search-input" placeholder="Buscar en el menú (ej. chimi, bacon, suprema, combo, burrito)..." oninput="renderMenu()" />
-        <button class="btn-secondary" onclick="seedSampleOrder()">⚡ Crear Orden de Prueba</button>
       </div>
 
       <div class="category-tabs" id="category-tabs"></div>
@@ -802,46 +785,6 @@
     </div>
   </main>
 
-  <!-- VISTA PANEL ADMIN -->
-  <section id="view-admin" class="view-section">
-    <div class="container">
-      <div class="section-header">
-        <div>
-          <h2>Panel Administrativo — Órdenes en Tiempo Real</h2>
-          <p style="color: var(--text-muted); font-size: 0.88rem;">
-            Supervisa el flujo desde que entra la orden hasta que llega al cliente.
-          </p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-secondary" onclick="syncOrders()">🔄 Actualizar</button>
-          <button class="btn-primary" onclick="seedSampleOrder()">+ Nueva Orden Demo</button>
-        </div>
-      </div>
-
-      <div class="stats-grid" id="admin-stats"></div>
-      <div class="kanban-board" id="kanban-board"></div>
-    </div>
-  </section>
-
-  <!-- VISTA COCINA KDS -->
-  <section id="view-kds" class="view-section">
-    <div class="container">
-      <div class="section-header">
-        <div>
-          <h2>Pantalla de Cocina (KDS)</h2>
-          <p style="color: var(--text-muted); font-size: 0.88rem;">
-            Comandas activas para cocina. Al cambiar de estado aquí, el Panel Admin se actualiza al instante.
-          </p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-secondary" id="sound-toggle-btn" onclick="toggleSound()">🔔 Sonido: ON</button>
-          <button class="btn-secondary" onclick="syncOrders()">🔄 Refrescar</button>
-        </div>
-      </div>
-
-      <div class="kds-grid" id="kds-grid"></div>
-    </div>
-  </section>
 
   <!-- CARRITO / CHECKOUT DRAWER -->
   <aside class="drawer-backdrop" id="cart-drawer" onclick="if(event.target===this) toggleCart(false)">
@@ -902,6 +845,7 @@
     </div>
   </aside>
 
+
   <!-- MODAL SUPABASE -->
   <div class="modal-backdrop" id="sb-modal" onclick="if(event.target===this) closeSupabaseModal()">
     <div class="modal">
@@ -927,12 +871,19 @@
     </div>
   </div>
 
+
   <div class="toast" id="toast"></div>
 
   <footer>
     <strong>Yery Burger ("A tu gusto")</strong> • San Cristóbal, República Dominicana • WhatsApp: 809-527-4189 • Instagram: @yeryburger
   </footer>
 
+
+    // Inicialización de la vista pública para clientes
+    renderCategories();
+    renderMenu();
+    renderCart();
+    initSupabase();
   <script>
     const DEFAULT_SUPABASE = {
       url: "https://hxfsywyobpwmupowwovk.supabase.co",
@@ -1102,17 +1053,10 @@
       showToast(soundEnabled ? "Alerta sonora de cocina activada" : "Alerta sonora silenciada");
     }
 
-    function switchView(viewName) {
-      ["cliente", "admin", "kds"].forEach((v) => {
-        document.getElementById("view-" + v).classList.toggle("active", v === viewName);
-        document.getElementById("tab-" + v).classList.toggle("active", v === viewName);
-      });
-      if (viewName === "admin") renderAdmin();
-      if (viewName === "kds") renderKDS();
-    }
-
     function toggleCart(open) {
-      document.getElementById("cart-drawer").classList.toggle("open", open);
+      const drawer = document.getElementById("cart-drawer");
+      if (!drawer) return;
+      drawer.classList.toggle("open", open);
       renderCart();
     }
 
@@ -1139,11 +1083,13 @@
     }
 
     function updateCartBadge() {
+      if (!document.getElementById("cart-count")) return;
       const count = cart.reduce((acc, item) => acc + item.qty, 0);
       document.getElementById("cart-count").textContent = count;
     }
 
     function renderCart() {
+      if (!document.getElementById("cart-items") || !document.getElementById("cart-total")) return;
       const container = document.getElementById("cart-items");
       const totalEl = document.getElementById("cart-total");
       const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -1173,6 +1119,7 @@
     }
 
     function renderCategories() {
+      if (!document.getElementById("category-tabs")) return;
       const cats = ["Todas", ...new Set(MENU_ITEMS.map((m) => m.category))];
       document.getElementById("category-tabs").innerHTML = cats
         .map(
@@ -1188,14 +1135,16 @@
     }
 
     function renderMenu() {
-      const term = (document.getElementById("menu-search").value || "").trim().toLowerCase();
+      const search = document.getElementById("menu-search");
+      const container = document.getElementById("menu-container");
+      if (!search || !container) return;
+      const term = (search.value || "").trim().toLowerCase();
       const filtered = MENU_ITEMS.filter((item) => {
         const matchCat = selectedCategory === "Todas" || item.category === selectedCategory;
         const matchTerm = !term || item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term);
         return matchCat && matchTerm;
       });
 
-      const container = document.getElementById("menu-container");
       if (!filtered.length) {
         container.innerHTML = `<div class="order-card">No se encontraron platos con ese filtro.</div>`;
         return;
@@ -1342,7 +1291,8 @@
       saveLocalOrders();
       renderAdmin();
       renderKDS();
-      const trackedCode = (document.getElementById("track-input").value || "").trim().toUpperCase();
+      const trackInput = document.getElementById("track-input");
+      const trackedCode = trackInput ? (trackInput.value || "").trim().toUpperCase() : "";
       if (trackedCode && order.id.toUpperCase() === trackedCode) {
         renderTracker(order);
       }
@@ -1357,7 +1307,8 @@
       renderAdmin();
       renderKDS();
 
-      const trackedCode = (document.getElementById("track-input").value || "").trim().toUpperCase();
+      const trackInput = document.getElementById("track-input");
+      const trackedCode = trackInput ? (trackInput.value || "").trim().toUpperCase() : "";
       if (trackedCode === orderId.toUpperCase()) {
         renderTracker(order);
       }
@@ -1388,6 +1339,8 @@
 
     function renderTracker(order, searchedCode = "") {
       const box = document.getElementById("tracker-result");
+      if (!box) return;
+       = document.getElementById("tracker-result");
       if (!order) {
         box.innerHTML = searchedCode
           ? `No se encontró ninguna orden con el código <strong>${searchedCode}</strong>.`
@@ -1405,6 +1358,7 @@
     }
 
     function renderAdmin() {
+      if (!document.getElementById("admin-stats") || !document.getElementById("kanban-board")) return;
       const totalVentas = orders
         .filter((o) => o.status !== "cancelada")
         .reduce((sum, o) => sum + Number(o.total || 0), 0);
@@ -1457,6 +1411,7 @@
     }
 
     function renderKDS() {
+      if (!document.getElementById("kds-grid")) return;
       const kdsOrders = orders.filter((o) => ["recibida", "preparacion", "lista"].includes(o.status));
       const grid = document.getElementById("kds-grid");
 
@@ -1528,8 +1483,10 @@
 
     function setConnectionStatus(live, label) {
       isRealtimeConnected = live;
-      document.getElementById("conn-dot").classList.toggle("live", live);
-      document.getElementById("conn-label").textContent = label;
+      const dot = document.getElementById("conn-dot");
+      const labelEl = document.getElementById("conn-label");
+      if (dot) dot.classList.toggle("live", live);
+      if (labelEl) labelEl.textContent = label;
     }
 
     async function syncOrders() {
@@ -1607,18 +1564,7 @@
       }
     }
 
-    // Inicialización
-    renderCategories();
-    renderMenu();
-    renderCart();
-    renderAdmin();
-    renderKDS();
-    initSupabase();
-    setInterval(() => {
-      if (document.getElementById("view-kds").classList.contains("active")) {
-        renderKDS();
-      }
-    }, 30000);
+
   </script>
 </body>
 </html>
