@@ -1468,7 +1468,7 @@
         <div class="total">TOTAL: ${formatRD(order.total)}</div>
         ${order.notes ? `<p><strong>Notas:</strong> ${safe(order.notes)}</p>` : ""}
         <footer>¡Gracias por preferir Yery Burger!<br>Conserve este recibo.</footer>
-        </script></body></html>`);
+        </body></html>`);
       receiptWindow.document.close();
       receiptWindow.onload = () => receiptWindow.print();
     }
