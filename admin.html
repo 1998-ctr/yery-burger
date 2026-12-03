@@ -798,6 +798,21 @@
     .form-group label, .stat-card small { color: var(--text-muted); }
     .admin-login-wrap { box-shadow: 0 12px 36px rgba(91,55,34,.12); }
     .toast { background: #fffaf2; color: var(--text-main); border-color: var(--brand-yellow); }
+    .report-toolbar,.cash-fields { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:14px 0; }
+    .report-toolbar label,.cash-fields label { display:flex; flex-direction:column; gap:5px; color:var(--text-muted); font-size:.8rem; font-weight:700; }
+    .report-toolbar input,.cash-fields input { background:var(--bg-card); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:10px; }
+    .report-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin:14px 0; }
+    .report-card,.cash-close-card { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:15px; }
+    .report-card small { display:block; color:var(--text-muted); margin-bottom:6px; }
+    .report-card strong { font-size:1.35rem; color:var(--brand-yellow); }
+    .report-table { width:100%; border-collapse:collapse; margin:14px 0; background:var(--bg-card); border-radius:10px; overflow:hidden; }
+    .report-table th,.report-table td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+    .report-table th { color:var(--text-muted); font-size:.8rem; }
+    .cash-close-card { margin-top:20px; }
+    .cash-close-card h3 { color:var(--brand-yellow); margin-bottom:8px; }
+    .report-note { color:var(--text-muted); font-size:.82rem; }
+    .cash-result { padding:12px 0; font-weight:700; }
+    @media(max-width:640px){.report-toolbar,.cash-fields{align-items:stretch;flex-direction:column}.report-toolbar>*{width:100%}}
     .manual-modal { display:none; position:fixed; inset:0; z-index:120; background:rgba(0,0,0,.78); padding:18px; overflow:auto; }
     .manual-modal.open { display:flex; align-items:flex-start; justify-content:center; }
     .manual-dialog { width:min(820px,100%); margin:auto; background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:0 20px 70px #0009; }
@@ -871,11 +886,31 @@
       <div class="admin-tabs">
         <button id="tab-orders" class="admin-tab active" onclick="showAdminTab('orders')">Órdenes</button>
         <button id="tab-products" class="admin-tab" onclick="showAdminTab('products')">Productos y menú</button>
+        <button id="tab-reports" class="admin-tab" onclick="showAdminTab('reports')">Ventas y caja</button>
       </div>
       <div id="admin-orders-area">
         <div class="stats-grid" id="admin-stats"></div>
         <div class="kanban-board" id="kanban-board"></div>
       </div>
+      <section id="admin-reports-area" class="admin-hidden">
+        <div class="report-toolbar">
+          <label>Desde<input id="report-from" type="date"></label>
+          <label>Hasta<input id="report-to" type="date"></label>
+          <button class="btn-primary" type="button" onclick="renderSalesReport()">Aplicar fechas</button>
+          <button class="btn-secondary" type="button" onclick="printSalesReport()">Imprimir reporte</button>
+        </div>
+        <div id="report-results"></div>
+        <div class="cash-close-card">
+          <h3>Cierre de caja</h3>
+          <p class="report-note">Calcula el efectivo registrado en pedidos para el período seleccionado. Introduce el efectivo inicial y el dinero contado al finalizar el turno.</p>
+          <div class="cash-fields">
+            <label>Fondo inicial (RD$)<input id="cash-opening" type="number" min="0" step="0.01" value="0" oninput="renderCashClose()"></label>
+            <label>Efectivo contado (RD$)<input id="cash-counted" type="number" min="0" step="0.01" placeholder="0.00" oninput="renderCashClose()"></label>
+          </div>
+          <div id="cash-close-results"></div>
+          <button class="btn-secondary" type="button" onclick="printCashClose()">Imprimir cierre de caja</button>
+        </div>
+      </section>
       <div id="manual-order-modal" class="manual-modal" aria-hidden="true">
         <div class="manual-dialog">
           <div class="manual-heading"><h3>Crear pedido manual</h3><button type="button" class="mini-btn" onclick="closeManualOrder()">✕ Cerrar</button></div>
@@ -1745,11 +1780,102 @@
 
     function showAdminTab(tab) {
       const ordersTab = tab === "orders";
+      const productsTab = tab === "products";
       document.getElementById("admin-orders-area").classList.toggle("admin-hidden", !ordersTab);
-      document.getElementById("admin-products-area").classList.toggle("admin-hidden", ordersTab);
+      document.getElementById("admin-products-area").classList.toggle("admin-hidden", !productsTab);
+      document.getElementById("admin-reports-area").classList.toggle("admin-hidden", tab !== "reports");
       document.getElementById("tab-orders").classList.toggle("active", ordersTab);
-      document.getElementById("tab-products").classList.toggle("active", !ordersTab);
-      if (!ordersTab) loadAdminProducts();
+      document.getElementById("tab-products").classList.toggle("active", productsTab);
+      document.getElementById("tab-reports").classList.toggle("active", tab === "reports");
+      if (productsTab) loadAdminProducts();
+      if (tab === "reports") { setDefaultReportDates(); renderSalesReport(); }
+    }
+
+    function localDateInputValue(date = new Date()) {
+      const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,"0"),d=String(date.getDate()).padStart(2,"0");
+      return y+"-"+m+"-"+d;
+    }
+    function setDefaultReportDates() {
+      const from=document.getElementById("report-from"),to=document.getElementById("report-to");
+      if (!from.value) from.value=localDateInputValue();
+      if (!to.value) to.value=localDateInputValue();
+    }
+    function getReportOrders() {
+      const from=document.getElementById("report-from").value;
+      const to=document.getElementById("report-to").value;
+      if (!from || !to || from>to) { showToast("Selecciona un rango de fechas válido."); return []; }
+      return orders.filter(order => {
+        const date=new Date(order.created_at || 0);
+        const day=localDateInputValue(date);
+        return day>=from && day<=to && order.status!=="cancelada";
+      });
+    }
+    function renderSalesReport() {
+      const target=document.getElementById("report-results");
+      if (!target) return;
+      const from=document.getElementById("report-from").value;
+      const to=document.getElementById("report-to").value;
+      if (!from || !to || from>to) { target.textContent="Selecciona un rango de fechas válido."; return; }
+      const rows=getReportOrders();
+      const total=rows.reduce((sum,o)=>sum+Number(o.total||0),0);
+      const delivered=rows.filter(o=>o.status==="entregada");
+      const deliveredTotal=delivered.reduce((sum,o)=>sum+Number(o.total||0),0);
+      const avg=rows.length?total/rows.length:0;
+      const methods=["Efectivo","Transferencia","Tarjeta","Por cobrar"];
+      const paymentRows=methods.map(method=>({method,count:rows.filter(o=>(o.payment_method||"No especificado")===method).length,total:rows.filter(o=>(o.payment_method||"No especificado")===method).reduce((sum,o)=>sum+Number(o.total||0),0)}));
+      const other=rows.filter(o=>!methods.includes(o.payment_method||"No especificado"));
+      if(other.length) paymentRows.push({method:"Otros / no especificado",count:other.length,total:other.reduce((s,o)=>s+Number(o.total||0),0)});
+      target.innerHTML=`
+        <div class="report-grid">
+          <div class="report-card"><small>Ventas registradas</small><strong>${formatRD(total)}</strong></div>
+          <div class="report-card"><small>Pedidos no cancelados</small><strong>${rows.length}</strong></div>
+          <div class="report-card"><small>Promedio por pedido</small><strong>${formatRD(avg)}</strong></div>
+          <div class="report-card"><small>Entregadas</small><strong>${delivered.length} / ${formatRD(deliveredTotal)}</strong></div>
+        </div>
+        <h3>Desglose por forma de pago</h3>
+        <table class="report-table"><thead><tr><th>Forma de pago</th><th>Pedidos</th><th>Total</th></tr></thead><tbody>
+        ${paymentRows.map(p=>`<tr><td>${escapeAdminHtml(p.method)}</td><td>${p.count}</td><td>${formatRD(p.total)}</td></tr>`).join("")}
+        </tbody></table>
+        <p class="report-note">Período: ${from} al ${to}. Se excluyen pedidos cancelados. Las ventas registradas incluyen pedidos en todos los estados.</p>`;
+      renderCashClose();
+    }
+    function getCashSummary() {
+      const rows=getReportOrders();
+      const cashOrders=rows.filter(o=>(o.payment_method||"").toLowerCase()==="efectivo");
+      return {orders:cashOrders,count:cashOrders.length,total:cashOrders.reduce((s,o)=>s+Number(o.total||0),0)};
+    }
+    function renderCashClose() {
+      const target=document.getElementById("cash-close-results");
+      if (!target) return;
+      const summary=getCashSummary();
+      const opening=Number(document.getElementById("cash-opening").value||0);
+      const countedRaw=document.getElementById("cash-counted").value;
+      const expected=opening+summary.total;
+      const difference=countedRaw===""?null:Number(countedRaw)-expected;
+      target.innerHTML=`
+        <div class="report-grid">
+          <div class="report-card"><small>Pedidos en efectivo</small><strong>${summary.count}</strong></div>
+          <div class="report-card"><small>Ventas en efectivo</small><strong>${formatRD(summary.total)}</strong></div>
+          <div class="report-card"><small>Efectivo esperado (fondo + ventas)</small><strong>${formatRD(expected)}</strong></div>
+          ${difference===null?"":`<div class="report-card"><small>Diferencia de caja</small><strong>${formatRD(difference)}</strong></div>`}
+        </div>
+        ${difference===null?'<p class="report-note">Introduce el efectivo contado para calcular sobrante o faltante.</p>':`<p class="cash-result">${Math.abs(difference)<0.005?"Caja cuadrada":difference>0?"Sobrante de caja":"Faltante de caja"}: ${formatRD(Math.abs(difference))}</p>`}`;
+    }
+    function printSalesReport() {
+      const target=document.getElementById("report-results");
+      if (!target || !target.innerHTML) { showToast("Genera primero el reporte."); return; }
+      const w=window.open("","_blank","width=800,height=700");
+      if(!w){showToast("Permite ventanas emergentes para imprimir.");return;}
+      w.document.write("<html lang='es'><head><title>Reporte de ventas - Yery Burger</title><style>body{font:14px Arial;padding:24px;color:#222}table{width:100%;border-collapse:collapse;margin:18px 0}td,th{padding:9px;border-bottom:1px solid #ddd;text-align:left}.report-grid{display:flex;gap:12px;flex-wrap:wrap}.report-card{border:1px solid #ddd;padding:12px;min-width:140px}.report-card small{display:block;color:#555}.report-card strong{font-size:20px}</style></head><body><h1>Yery Burger — Reporte de ventas</h1><p>"+escapeAdminHtml(document.getElementById("report-from").value)+" al "+escapeAdminHtml(document.getElementById("report-to").value)+"</p>"+target.innerHTML+"</body></html>");
+      w.document.close();w.onload=()=>w.print();
+    }
+    function printCashClose() {
+      renderCashClose();
+      const target=document.getElementById("cash-close-results");
+      const w=window.open("","_blank","width=600,height=600");
+      if(!w){showToast("Permite ventanas emergentes para imprimir.");return;}
+      w.document.write("<html lang='es'><head><title>Cierre de caja - Yery Burger</title><style>body{font:14px Arial;padding:24px;color:#222}.report-grid{display:flex;gap:12px;flex-wrap:wrap}.report-card{border:1px solid #ddd;padding:12px;min-width:140px}.report-card small{display:block;color:#555}.report-card strong{font-size:20px}</style></head><body><h1>Yery Burger — Cierre de caja</h1><p>"+escapeAdminHtml(document.getElementById("report-from").value)+" al "+escapeAdminHtml(document.getElementById("report-to").value)+"</p><p>Fondo inicial: "+formatRD(document.getElementById("cash-opening").value)+"</p>"+target.innerHTML+"</body></html>");
+      w.document.close();w.onload=()=>w.print();
     }
 
     function escapeAdminHtml(value) {
