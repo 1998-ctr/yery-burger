@@ -1535,6 +1535,7 @@
     async function initSupabase() {
       const cfg = getSbConfig();
       orders = [];
+      saveLocalOrders();
       if (!window.supabase || !cfg.url || !cfg.anonKey) {
         setConnectionStatus(false, "Modo Local");
         return;
