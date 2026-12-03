@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yery Burger — A tu gusto | San Cristóbal, RD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-main: #0c0c0e;
+      --bg-elevated: #151519;
+      --bg-card: #1b1b20;
+      --bg-hover: #23232a;
+      --border: rgba(255, 255, 255, 0.09);
+      --text-main: #f7f7f9;
+      --text-muted: #a1a1aa;
+      --brand-red: #e11d2e;
+      --brand-red-dark: #9f121f;
+      --brand-yellow: #facc15;
+      --brand-green: #16a34a;
+      --brand-green-light: #22c55e;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .brand-font {
+      font-family: 'Bebas Neue', Impact, sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(12, 12, 14, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, var(--brand-red), var(--brand-red-dark));
+      border: 2px solid var(--brand-yellow);
+      border-radius: 12px;
+      padding: 4px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      box-shadow: 0 4px 16px rgba(225, 29, 46, 0.35);
+    }
+
+    .logo-badge .yb-name {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.35rem;
+      color: var(--brand-yellow);
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    .logo-badge .yb-tag {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #fff;
+      background: var(--brand-green);
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-top: 2px;
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-meta strong {
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    .brand-meta span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .nav-switcher {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-hover);
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(90deg, var(--brand-yellow), #eab308);
+      color: #111;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      cursor: pointer;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--brand-yellow);
+    }
+
+    .dot.live {
+      background: var(--brand-green-light);
+      box-shadow: 0 0 8px var(--brand-green-light);
+    }
+
+    .cart-trigger {
+      background: var(--brand-red);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cart-trigger:hover {
+      background: #be1222;
+    }
+
+    /* Hero */
+    .hero {
+      background: radial-gradient(circle at top right, rgba(225, 29, 46, 0.24), transparent 55%),
+                  radial-gradient(circle at bottom left, rgba(22, 163, 74, 0.18), transparent 50%),
+                  linear-gradient(180deg, #16161b 0%, var(--bg-main) 100%);
+      padding: 36px 20px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    @media (max-width: 860px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hero-kicker {
+      display: inline-block;
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--brand-yellow);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.8rem, 6vw, 4.4rem);
+      line-height: 0.98;
+      color: #fff;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 span {
+      color: var(--brand-yellow);
+    }
+
+    .hero p {
+      color: var(--text-muted);
+      font-size: 0.98rem;
+      max-width: 580px;
+      margin-bottom: 18px;
+    }
+
+    .hero-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--brand-yellow), #eab308);
+      color: #111;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+    }
+
+    .hero-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .hero-card h3 {
+      font-size: 1.5rem;
+      color: var(--brand-yellow);
+      margin-bottom: 8px;
+    }
+
+    .tracker-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      font-size: 0.84rem;
+    }
+
+    /* Sections */
+    .view-section {
+      display: none;
+      padding: 28px 20px 64px;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .category-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .cat-btn {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cat-btn.active {
+      background: var(--brand-red);
+      color: #fff;
+      border-color: var(--brand-red);
+    }
+
+    .menu-category-title {
+      font-size: 2rem;
+      color: var(--brand-yellow);
+      margin: 24px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid rgba(250, 204, 21, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .menu-category-title span {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .menu-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .menu-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(250, 204, 21, 0.4);
+    }
+
+    .menu-item-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: #fff;
+    }
+
+    .menu-item-cat {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 2px;
+    }
+
+    .menu-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .price-tag {
+      font-weight: 800;
+      font-size: 1.05rem;
+      color: var(--brand-green-light);
+    }
+
+    .add-btn {
+      background: var(--brand-yellow);
+      color: #111;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .add-btn:hover {
+      background: #fde047;
+    }
+
+    /* Admin stats & Kanban */
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .section-header h2 {
+      font-size: 2.3rem;
+      color: var(--brand-yellow);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .stat-card small {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      display: block;
+    }
+
+    .stat-card strong {
+      font-size: 1.5rem;
+      color: #fff;
+    }
+
+    .kanban-board {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(220px, 1fr));
+      gap: 14px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+    }
+
+    .kanban-col {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .kanban-col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 800;
+      font-size: 0.84rem;
+    }
+
+    .badge-count {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+    }
+
+    .order-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .order-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+    }
+
+    .order-items {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+    }
+
+    .order-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn.primary {
+      background: var(--brand-green);
+      border-color: var(--brand-green);
+      color: #fff;
+    }
+
+    /* KDS Grid */
+    .kds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .kds-ticket {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .kds-ticket.recibida {
+      border-color: var(--brand-yellow);
+    }
+
+    .kds-ticket.preparacion {
+      border-color: var(--brand-red);
+    }
+
+    .kds-ticket.lista {
+      border-color: var(--brand-green-light);
+    }
+
+    .kds-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    /* Cart Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 60;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open {
+      display: flex;
+    }
+
+    .drawer {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-elevated);
+      height: 100%;
+      border-left: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 70;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 80;
+      background: var(--bg-card);
+      border: 1px solid var(--brand-yellow);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="./" class="brand-logo">
+      <div class="logo-badge"><span class="yb-name">Yery Burger</span><span class="yb-tag">A TU GUSTO</span></div>
+      <div class="brand-meta"><strong>San Cristóbal, RD</strong><span>Tel/WA: 809-527-4189 • @yeryburger</span></div>
+    </a>
+    <div class="top-actions">
+      <button class="status-pill" onclick="openSupabaseModal()" title="Configurar conexión Supabase">
+        <span class="dot" id="conn-dot"></span><span id="conn-label">Conectando...</span>
+      </button>
+    </div>
+  </header>
+  <!-- VISTA PANEL ADMIN -->
+  <section id="view-admin" class="view-section">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <h2>Panel Administrativo — Órdenes en Tiempo Real</h2>
+          <p style="color: var(--text-muted); font-size: 0.88rem;">
+            Supervisa el flujo desde que entra la orden hasta que llega al cliente.
+          </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-secondary" onclick="syncOrders()">🔄 Actualizar</button>
+          <button class="btn-primary" onclick="seedSampleOrder()">+ Nueva Orden Demo</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="admin-stats"></div>
+      <div class="kanban-board" id="kanban-board"></div>
+    </div>
+  </section>
+
+
+  <!-- MODAL SUPABASE -->
+  <div class="modal-backdrop" id="sb-modal" onclick="if(event.target===this) closeSupabaseModal()">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size:1.7rem; color:var(--brand-yellow);">Conexión Supabase Realtime</h3>
+        <button class="mini-btn" onclick="closeSupabaseModal()">✕</button>
+      </div>
+      <p style="font-size:0.82rem; color:var(--text-muted);">
+        Configurada por defecto para sincronizar entre dispositivos mediante la tabla <code>public.orders</code>.
+      </p>
+      <div class="form-group">
+        <label for="sb-url-input">Project URL</label>
+        <input type="text" id="sb-url-input" />
+      </div>
+      <div class="form-group">
+        <label for="sb-key-input">Anon Public Key</label>
+        <input type="text" id="sb-key-input" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn-secondary" onclick="resetSupabaseDefaults()">Restaurar por defecto</button>
+        <button class="btn-primary" onclick="saveSupabaseConfig()">Guardar y Conectar</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="toast" id="toast"></div>
+
+  <footer>
+    <strong>Yery Burger ("A tu gusto")</strong> • San Cristóbal, República Dominicana • WhatsApp: 809-527-4189 • Instagram: @yeryburger
+  </footer>
+
+
+    // Inicialización del panel administrativo
+    renderAdmin();
+    initSupabase();
+  <script>
+    const DEFAULT_SUPABASE = {
+      url: "https://hxfsywyobpwmupowwovk.supabase.co",
+      anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh4ZnN5d3lvYnB3bXVwb3d3b3ZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTU5ODAsImV4cCI6MjExMTgzMTk4MH0.zeROl2omBlQ_vE-eaLJko3KH4KyqD0jj5MbD1LO48PE"
+    };
+
+    const STATUS_FLOW = [
+      { key: "recibida", label: "Recibida", badgeColor: "#facc15" },
+      { key: "preparacion", label: "En Preparación", badgeColor: "#e11d2e" },
+      { key: "lista", label: "Lista", badgeColor: "#22c55e" },
+      { key: "en_camino", label: "En Camino", badgeColor: "#38bdf8" },
+      { key: "entregada", label: "Entregada", badgeColor: "#a855f7" }
+    ];
+
+    const MENU_ITEMS = [
+      // HAMBURGER
+      { id: "h1", category: "Hamburger", name: "Hamburger", price: 280 },
+      { id: "h2", category: "Hamburger", name: "Cheese Burger", price: 320 },
+      { id: "h3", category: "Hamburger", name: "Bacon Cheese Burger", price: 360 },
+      { id: "h4", category: "Hamburger", name: "Hamburger de Pechuga", price: 250 },
+      { id: "h5", category: "Hamburger", name: "Chimi", price: 280 },
+      { id: "h6", category: "Hamburger", name: "La Sexy (Incluye Papa)", price: 460 },
+      { id: "h7", category: "Hamburger", name: "La Tipa (Incluye Papa)", price: 600 },
+      { id: "h8", category: "Hamburger", name: "La Prime", price: 750 },
+
+      // HOT
+      { id: "ho1", category: "Hot", name: "Hot Clásico", price: 160 },
+      { id: "ho2", category: "Hot", name: "Hot a la Plancha", price: 220 },
+
+      // SANDWICHES
+      { id: "s1", category: "Sandwiches", name: "Jamón y Queso en Pan Cuadrado", price: 220 },
+      { id: "s2", category: "Sandwiches", name: "Jamón, Queso y Pollo Viga", price: 270 },
+      { id: "s3", category: "Sandwiches", name: "Jamón, Queso y Pollo en Pan Francés", price: 290 },
+      { id: "s4", category: "Sandwiches", name: "Tuna en Pan Francés", price: 420 },
+      { id: "s5", category: "Sandwiches", name: "Club Sandwich", price: 430 },
+      { id: "s6", category: "Sandwiches", name: "Sandwich de Filete de Pechuga", price: 300 },
+      { id: "s7", category: "Sandwiches", name: "Sandwich de Pierna", price: 340 },
+
+      // COMBOS
+      { id: "c1", category: "Combos", name: "Hamburger de Pechuga + Papas + Refrescos", price: 460 },
+      { id: "c2", category: "Combos", name: "Hot Dog a la Plancha + Papas + Refrescos", price: 380 },
+      { id: "c3", category: "Combos", name: "Hamburger + Papas + Refrescos", price: 370 },
+      { id: "c4", category: "Combos", name: "Cheese Burger + Papas + Refrescos", price: 420 },
+      { id: "c5", category: "Combos", name: "Bacon Cheese Burger + Papas + Refrescos", price: 540 },
+      { id: "c6", category: "Combos", name: "Burrito de Pechuga + Papas + Refrescos", price: 470 },
+      { id: "c7", category: "Combos", name: "Chimi Combo", price: 380 },
+      { id: "c8", category: "Combos", name: "Burrito Pollo Combo", price: 380 },
+      { id: "c9", category: "Combos", name: "Burrito Res Combo", price: 420 },
+      { id: "c10", category: "Combos", name: "Burrito Mixto Combo", price: 400 },
+      { id: "c11", category: "Combos", name: "El Popi", price: 620 },
+      { id: "c12", category: "Combos", name: "Sandwich de Pierna Combo", price: 470 },
+
+      // ADICIONALES
+      { id: "a1", category: "Adicionales", name: "Pancitos de Ajo", price: 70 },
+      { id: "a2", category: "Adicionales", name: "Queso Extra", price: 60 },
+      { id: "a3", category: "Adicionales", name: "Bacon Extra", price: 70 },
+      { id: "a4", category: "Adicionales", name: "Tostones", price: 115 },
+
+      // ENSALADA
+      { id: "e1", category: "Ensalada", name: "Ensalada Verde", price: 165 },
+      { id: "e2", category: "Ensalada", name: "Ensalada de Pollo", price: 315 },
+
+      // BURRITOS
+      { id: "b1", category: "Burritos", name: "Burrito de Res", price: 320 },
+      { id: "b2", category: "Burritos", name: "Burrito de Pollo", price: 320 },
+      { id: "b3", category: "Burritos", name: "Burrito Mixto", price: 300 },
+      { id: "b4", category: "Burritos", name: "Burrito Pechuga Empanizada", price: 350 },
+
+      // ESPECIALIDADES
+      { id: "es1", category: "Especialidades", name: "Pechuga a la Cordon Bleu", price: 550 },
+      { id: "es2", category: "Especialidades", name: "Pechuga a la Plancha", price: 420 },
+      { id: "es3", category: "Especialidades", name: "Pechuga Empanizada", price: 380 },
+      { id: "es4", category: "Especialidades", name: "Alitas Picantes", price: 420 },
+      { id: "es5", category: "Especialidades", name: "Servicio de Salchichas", price: 350 },
+      { id: "es6", category: "Especialidades", name: "Costillas BBQ", price: 1150 },
+      { id: "es7", category: "Especialidades", name: "Longaniza Artesanal", price: 500 },
+
+      // PAPAS
+      { id: "p1", category: "Papas", name: "Suprema Grande Pollo", price: 420 },
+      { id: "p2", category: "Papas", name: "Suprema Peq. Pollo", price: 280 },
+      { id: "p3", category: "Papas", name: "Suprema Pepperoni Gde.", price: 480 },
+      { id: "p4", category: "Papas", name: "Suprema Pepperoni Peq.", price: 320 },
+      { id: "p5", category: "Papas", name: "Suprema Grande Res", price: 400 },
+      { id: "p6", category: "Papas", name: "Suprema Peq. Res", price: 280 },
+      { id: "p7", category: "Papas", name: "Papa con Queso", price: 190 },
+      { id: "p8", category: "Papas", name: "Servicio de Papas", price: 125 },
+      { id: "p9", category: "Papas", name: "Supremas Mixtas Grande", price: 420 },
+      { id: "p10", category: "Papas", name: "Supremas Mixtas Pequeña", price: 280 },
+
+      // TACOS
+      { id: "t1", category: "Tacos", name: "Taco de Res", price: 340 },
+      { id: "t2", category: "Tacos", name: "Taco de Pollo", price: 320 },
+      { id: "t3", category: "Tacos", name: "Taco Mixto", price: 300 },
+      { id: "t4", category: "Tacos", name: "Quesadilla", price: 180 },
+
+      // BEBIDAS
+      { id: "be1", category: "Bebidas", name: "Refrescos", price: 50 },
+      { id: "be2", category: "Bebidas", name: "Jugos Naturales", price: 130 },
+      { id: "be3", category: "Bebidas", name: "Agua", price: 30 }
+    ];
+
+    const LOCAL_ORDERS_KEY = "yery_burger_orders_v1";
+    const SB_CONFIG_KEY = "yery_burger_sb_config_v1";
+
+    let selectedCategory = "Todas";
+    let cart = [];
+    let orders = loadLocalOrders();
+    let sbClient = null;
+    let sbChannel = null;
+    let isRealtimeConnected = false;
+    let soundEnabled = true;
+
+    function getSbConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || "null");
+        if (saved && saved.url && saved.anonKey) return saved;
+      } catch (e) {}
+      return { ...DEFAULT_SUPABASE };
+    }
+
+    function loadLocalOrders() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveLocalOrders() {
+      localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+    }
+
+    function formatRD(amount) {
+      return "RD$ " + Number(amount || 0).toLocaleString("es-DO");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function playChime() {
+      if (!soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1046, ctx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.36);
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById("sound-toggle-btn").textContent = soundEnabled ? "🔔 Sonido: ON" : "🔕 Sonido: OFF";
+      showToast(soundEnabled ? "Alerta sonora de cocina activada" : "Alerta sonora silenciada");
+    }
+
+    function toggleCart(open) {
+      const drawer = document.getElementById("cart-drawer");
+      if (!drawer) return;
+      drawer.classList.toggle("open", open);
+      renderCart();
+    }
+
+    function addToCart(itemId) {
+      const prod = MENU_ITEMS.find((m) => m.id === itemId);
+      if (!prod) return;
+      const existing = cart.find((c) => c.id === itemId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+      }
+      updateCartBadge();
+      showToast(`Agregado: ${prod.name}`);
+    }
+
+    function updateQty(itemId, delta) {
+      const idx = cart.findIndex((c) => c.id === itemId);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      updateCartBadge();
+      renderCart();
+    }
+
+    function updateCartBadge() {
+      if (!document.getElementById("cart-count")) return;
+      const count = cart.reduce((acc, item) => acc + item.qty, 0);
+      document.getElementById("cart-count").textContent = count;
+    }
+
+    function renderCart() {
+      if (!document.getElementById("cart-items") || !document.getElementById("cart-total")) return;
+      const container = document.getElementById("cart-items");
+      const totalEl = document.getElementById("cart-total");
+      const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      totalEl.textContent = formatRD(total);
+
+      if (!cart.length) {
+        container.innerHTML = `<div style="color:var(--text-muted); font-size:0.85rem; padding:14px 0;">Tu carrito está vacío. Agrega algún plato del menú.</div>`;
+        return;
+      }
+
+      container.innerHTML = cart
+        .map(
+          (item) => `
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div style="font-weight:700; font-size:0.86rem;">${item.name}</div>
+              <div style="color:var(--brand-green-light); font-size:0.8rem; font-weight:700;">${formatRD(item.price * item.qty)}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button class="mini-btn" onclick="updateQty('${item.id}', -1)">-</button>
+              <span style="font-weight:800; min-width:18px; text-align:center;">${item.qty}</span>
+              <button class="mini-btn" onclick="updateQty('${item.id}', 1)">+</button>
+            </div>
+          </div>`
+        )
+        .join("");
+    }
+
+    function renderCategories() {
+      if (!document.getElementById("category-tabs")) return;
+      const cats = ["Todas", ...new Set(MENU_ITEMS.map((m) => m.category))];
+      document.getElementById("category-tabs").innerHTML = cats
+        .map(
+          (cat) => `<button class="cat-btn ${selectedCategory === cat ? "active" : ""}" onclick="selectCategory('${cat}')">${cat}</button>`
+        )
+        .join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const search = document.getElementById("menu-search");
+      const container = document.getElementById("menu-container");
+      if (!search || !container) return;
+      const term = (search.value || "").trim().toLowerCase();
+      const filtered = MENU_ITEMS.filter((item) => {
+        const matchCat = selectedCategory === "Todas" || item.category === selectedCategory;
+        const matchTerm = !term || item.name.toLowerCase().includes(term) || item.category.toLowerCase().includes(term);
+        return matchCat && matchTerm;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="order-card">No se encontraron platos con ese filtro.</div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach((item) => {
+        if (!grouped[item.category]) grouped[item.category] = [];
+        grouped[item.category].push(item);
+      });
+
+      container.innerHTML = Object.entries(grouped)
+        .map(
+          ([cat, items]) => `
+          <h3 class="menu-category-title">${cat} <span>${items.length} opciones</span></h3>
+          <div class="menu-grid">
+            ${items
+              .map(
+                (item) => `
+                <article class="menu-card">
+                  <div>
+                    <div class="menu-item-name">${item.name}</div>
+                    <div class="menu-item-cat">${item.category} • Yery Burger</div>
+                  </div>
+                  <div class="menu-card-footer">
+                    <span class="price-tag">${formatRD(item.price)}</span>
+                    <button class="add-btn" onclick="addToCart('${item.id}')">+ Agregar</button>
+                  </div>
+                </article>`
+              )
+              .join("")}
+          </div>`
+        )
+        .join("");
+    }
+
+    function generateOrderCode() {
+      const num = Math.floor(100 + Math.random() * 899);
+      return `YB-${num}`;
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      if (!cart.length) {
+        showToast("Agrega al menos un producto al pedido");
+        return;
+      }
+
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const newOrder = {
+        id: generateOrderCode(),
+        customer_name: document.getElementById("cust-name").value.trim(),
+        customer_phone: document.getElementById("cust-phone").value.trim(),
+        delivery_type: document.getElementById("delivery-type").value,
+        address: document.getElementById("cust-address").value.trim(),
+        payment_method: document.getElementById("pay-method").value,
+        notes: document.getElementById("cust-notes").value.trim(),
+        status: "recibida",
+        items: cart.map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
+        total,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      upsertOrderLocal(newOrder);
+      cart = [];
+      updateCartBadge();
+      renderCart();
+      toggleCart(false);
+      document.getElementById("checkout-form").reset();
+      document.getElementById("track-input").value = newOrder.id;
+      renderTracker(newOrder);
+      playChime();
+      showToast(`Orden ${newOrder.id} enviada (${formatRD(total)})`);
+
+      if (sbClient) {
+        const { error } = await sbClient.from("orders").insert(newOrder);
+        if (error) {
+          showToast("Guardado local; revisa la tabla 'orders' en Supabase");
+        }
+      }
+    }
+
+    function sendCartToWhatsApp() {
+      if (!cart.length) {
+        showToast("Tu carrito está vacío");
+        return;
+      }
+      const name = document.getElementById("cust-name").value.trim() || "Cliente";
+      const address = document.getElementById("cust-address").value.trim() || "San Cristóbal";
+      const notes = document.getElementById("cust-notes").value.trim();
+      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+
+      const lines = [
+        `*Yery Burger — Pedido A Tu Gusto*`,
+        `Cliente: ${name}`,
+        `Dirección: ${address}`,
+        ``,
+        `*Detalle:*`,
+        ...cart.map((i) => `• ${i.qty}x ${i.name} (${formatRD(i.price * i.qty)})`),
+        ``,
+        `*Total: ${formatRD(total)}*`
+      ];
+      if (notes) lines.push(`Notas: ${notes}`);
+
+      const url = `https://wa.me/18095274189?text=${encodeURIComponent(lines.join("\n"))}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
+    async function seedSampleOrder() {
+      const sample = {
+        id: generateOrderCode(),
+        customer_name: "Yannelis Rosario",
+        customer_phone: "809-555-0144",
+        delivery_type: "Delivery",
+        address: "Centro de San Cristóbal, Calle Constitución",
+        payment_method: "Efectivo",
+        notes: "Chimi bien tostado y sin tomate",
+        status: "recibida",
+        items: [
+          { id: "h5", name: "Chimi", price: 280, qty: 1 },
+          { id: "p1", name: "Suprema Grande Pollo", price: 420, qty: 1 },
+          { id: "be1", name: "Refrescos", price: 50, qty: 2 }
+        ],
+        total: 800,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      upsertOrderLocal(sample);
+      playChime();
+      showToast(`Orden de prueba ${sample.id} creada`);
+      if (sbClient) {
+        await sbClient.from("orders").insert(sample);
+      }
+    }
+
+    function upsertOrderLocal(order) {
+      const idx = orders.findIndex((o) => o.id === order.id);
+      if (idx >= 0) {
+        orders[idx] = { ...orders[idx], ...order };
+      } else {
+        orders.unshift(order);
+      }
+      saveLocalOrders();
+      renderAdmin();
+      renderKDS();
+      const trackInput = document.getElementById("track-input");
+      const trackedCode = trackInput ? (trackInput.value || "").trim().toUpperCase() : "";
+      if (trackedCode && order.id.toUpperCase() === trackedCode) {
+        renderTracker(order);
+      }
+    }
+
+    async function updateOrderStatus(orderId, nextStatus) {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return;
+      order.status = nextStatus;
+      order.updated_at = new Date().toISOString();
+      saveLocalOrders();
+      renderAdmin();
+      renderKDS();
+
+      const trackInput = document.getElementById("track-input");
+      const trackedCode = trackInput ? (trackInput.value || "").trim().toUpperCase() : "";
+      if (trackedCode === orderId.toUpperCase()) {
+        renderTracker(order);
+      }
+
+      const label = STATUS_FLOW.find((s) => s.key === nextStatus)?.label || nextStatus;
+      showToast(`Orden ${orderId} → ${label}`);
+
+      if (sbClient) {
+        const { error } = await sbClient
+          .from("orders")
+          .update({ status: nextStatus, updated_at: order.updated_at })
+          .eq("id", orderId);
+        if (error) {
+          showToast("Estado actualizado local; revisa permisos de Supabase");
+        }
+      }
+    }
+
+    function getStatusLabel(statusKey) {
+      return STATUS_FLOW.find((s) => s.key === statusKey)?.label || statusKey;
+    }
+
+    function trackOrder() {
+      const code = (document.getElementById("track-input").value || "").trim().toUpperCase();
+      const found = orders.find((o) => o.id.toUpperCase() === code);
+      renderTracker(found || null, code);
+    }
+
+    function renderTracker(order, searchedCode = "") {
+      const box = document.getElementById("tracker-result");
+      if (!box) return;
+       = document.getElementById("tracker-result");
+      if (!order) {
+        box.innerHTML = searchedCode
+          ? `No se encontró ninguna orden con el código <strong>${searchedCode}</strong>.`
+          : `Sin búsqueda activa.`;
+        return;
+      }
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
+          <span>Orden ${order.id} — ${order.customer_name}</span>
+          <span style="color:var(--brand-yellow);">${getStatusLabel(order.status)}</span>
+        </div>
+        <div style="color:var(--text-muted); font-size:0.78rem; margin-top:4px;">
+          ${order.delivery_type} • ${order.address} • Total: ${formatRD(order.total)}
+        </div>`;
+    }
+
+    function renderAdmin() {
+      if (!document.getElementById("admin-stats") || !document.getElementById("kanban-board")) return;
+      const totalVentas = orders
+        .filter((o) => o.status !== "cancelada")
+        .reduce((sum, o) => sum + Number(o.total || 0), 0);
+      const activas = orders.filter((o) => !["entregada", "cancelada"].includes(o.status)).length;
+      const enCocina = orders.filter((o) => ["recibida", "preparacion"].includes(o.status)).length;
+      const entregadas = orders.filter((o) => o.status === "entregada").length;
+
+      document.getElementById("admin-stats").innerHTML = `
+        <div class="stat-card"><small>Ventas Registradas</small><strong>${formatRD(totalVentas)}</strong></div>
+        <div class="stat-card"><small>Órdenes Activas</small><strong>${activas}</strong></div>
+        <div class="stat-card"><small>En Cocina (Recibida / Prep.)</small><strong>${enCocina}</strong></div>
+        <div class="stat-card"><small>Entregadas</small><strong>${entregadas}</strong></div>`;
+
+      const board = document.getElementById("kanban-board");
+      board.innerHTML = STATUS_FLOW.map((col, idx) => {
+        const colOrders = orders.filter((o) => o.status === col.key);
+        const nextCol = STATUS_FLOW[idx + 1];
+        return `
+          <div class="kanban-col">
+            <div class="kanban-col-header">
+              <span style="color:${col.badgeColor};">${col.label}</span>
+              <span class="badge-count">${colOrders.length}</span>
+            </div>
+            ${
+              colOrders.length
+                ? colOrders
+                    .map(
+                      (o) => `
+                      <div class="order-card">
+                        <div class="order-top">
+                          <span>${o.id}</span>
+                          <span style="color:var(--brand-green-light);">${formatRD(o.total)}</span>
+                        </div>
+                        <div style="font-weight:700;">${o.customer_name} • ${o.delivery_type}</div>
+                        <div style="color:var(--text-muted); font-size:0.75rem;">${o.address}</div>
+                        <div class="order-items">
+                          ${(o.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ")}
+                          ${o.notes ? `<div style="color:var(--brand-yellow); margin-top:3px;">Nota: ${o.notes}</div>` : ""}
+                        </div>
+                        <div class="order-actions">
+                          ${nextCol ? `<button class="mini-btn primary" onclick="updateOrderStatus('${o.id}', '${nextCol.key}')">Mover a ${nextCol.label} →</button>` : ""}
+                        </div>
+                      </div>`
+                    )
+                    .join("")
+                : `<div style="color:var(--text-muted); font-size:0.78rem; text-align:center; padding:18px 6px;">Sin órdenes aquí</div>`
+            }
+          </div>`;
+      }).join("");
+    }
+
+    function renderKDS() {
+      if (!document.getElementById("kds-grid")) return;
+      const kdsOrders = orders.filter((o) => ["recibida", "preparacion", "lista"].includes(o.status));
+      const grid = document.getElementById("kds-grid");
+
+      if (!kdsOrders.length) {
+        grid.innerHTML = `<div class="order-card">No hay comandas pendientes en cocina en este momento.</div>`;
+        return;
+      }
+
+      grid.innerHTML = kdsOrders
+        .map((o) => {
+          const mins = Math.max(0, Math.floor((Date.now() - new Date(o.created_at).getTime()) / 60000));
+          let actionBtn = "";
+          if (o.status === "recibida") {
+            actionBtn = `<button class="kds-btn" style="background:var(--brand-yellow); color:#111;" onclick="updateOrderStatus('${o.id}', 'preparacion')">🔥 EMPEZAR A PREPARAR</button>`;
+          } else if (o.status === "preparacion") {
+            actionBtn = `<button class="kds-btn" style="background:var(--brand-green-light); color:#09110c;" onclick="updateOrderStatus('${o.id}', 'lista')">✅ MARCAR LISTA</button>`;
+          } else if (o.status === "lista") {
+            actionBtn = `<button class="kds-btn" style="background:#38bdf8; color:#08121c;" onclick="updateOrderStatus('${o.id}', 'en_camino')">🛵 ENVIAR A CAMINO / DESPACHO</button>`;
+          }
+
+          return `
+            <article class="kds-ticket ${o.status}">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <strong style="font-size:1.25rem;">${o.id}</strong>
+                  <span class="badge-count">${mins} min</span>
+                </div>
+                <div style="font-weight:800; font-size:0.92rem; margin-bottom:4px;">${o.customer_name} (${o.delivery_type})</div>
+                <div style="font-size:0.78rem; color:var(--brand-yellow); font-weight:700; margin-bottom:8px;">Estado: ${getStatusLabel(o.status)}</div>
+                <ul style="list-style:none; display:flex; flex-direction:column; gap:5px; border-top:1px solid var(--border); padding-top:8px; font-size:0.86rem;">
+                  ${(o.items || []).map((i) => `<li><strong>${i.qty}x</strong> ${i.name}</li>`).join("")}
+                </ul>
+                ${o.notes ? `<div style="margin-top:8px; background:rgba(250,204,21,0.12); border:1px solid rgba(250,204,21,0.3); padding:7px; border-radius:8px; font-size:0.78rem; color:var(--brand-yellow);">⚠️ ${o.notes}</div>` : ""}
+              </div>
+              ${actionBtn}
+            </article>`;
+        })
+        .join("");
+    }
+
+    function openSupabaseModal() {
+      const cfg = getSbConfig();
+      document.getElementById("sb-url-input").value = cfg.url;
+      document.getElementById("sb-key-input").value = cfg.anonKey;
+      document.getElementById("sb-modal").classList.add("open");
+    }
+
+    function closeSupabaseModal() {
+      document.getElementById("sb-modal").classList.remove("open");
+    }
+
+    function resetSupabaseDefaults() {
+      localStorage.removeItem(SB_CONFIG_KEY);
+      document.getElementById("sb-url-input").value = DEFAULT_SUPABASE.url;
+      document.getElementById("sb-key-input").value = DEFAULT_SUPABASE.anonKey;
+    }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById("sb-url-input").value.trim();
+      const anonKey = document.getElementById("sb-key-input").value.trim();
+      if (!url || !anonKey) {
+        showToast("Completa URL y Anon Key");
+        return;
+      }
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, anonKey }));
+      closeSupabaseModal();
+      initSupabase();
+    }
+
+    function setConnectionStatus(live, label) {
+      isRealtimeConnected = live;
+      const dot = document.getElementById("conn-dot");
+      const labelEl = document.getElementById("conn-label");
+      if (dot) dot.classList.toggle("live", live);
+      if (labelEl) labelEl.textContent = label;
+    }
+
+    async function syncOrders() {
+      if (!sbClient) {
+        renderAdmin();
+        renderKDS();
+        return;
+      }
+      const { data, error } = await sbClient
+        .from("orders")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setConnectionStatus(false, "Local (revisar SQL)");
+        return;
+      }
+      if (Array.isArray(data)) {
+        orders = data;
+        saveLocalOrders();
+        renderAdmin();
+        renderKDS();
+      }
+    }
+
+    async function initSupabase() {
+      const cfg = getSbConfig();
+      if (!window.supabase || !cfg.url || !cfg.anonKey) {
+        setConnectionStatus(false, "Modo Local");
+        return;
+      }
+
+      try {
+        if (sbChannel) {
+          await sbClient.removeChannel(sbChannel);
+          sbChannel = null;
+        }
+        sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        await syncOrders();
+
+        sbChannel = sbClient
+          .channel("yery-burger-orders-realtime")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "orders" },
+            (payload) => {
+              if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+                const incoming = payload.new;
+                const existed = orders.some((o) => o.id === incoming.id);
+                upsertOrderLocal(incoming);
+                if (payload.eventType === "INSERT" && !existed) {
+                  playChime();
+                  showToast(`Nueva orden en vivo: ${incoming.id}`);
+                }
+              } else if (payload.eventType === "DELETE") {
+                const deletedId = payload.old?.id;
+                if (deletedId) {
+                  orders = orders.filter((o) => o.id !== deletedId);
+                  saveLocalOrders();
+                  renderAdmin();
+                  renderKDS();
+                }
+              }
+            }
+          )
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") {
+              setConnectionStatus(true, "Supabase En Vivo");
+            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              setConnectionStatus(false, "Local / Reintentando");
+            }
+          });
+      } catch (err) {
+        setConnectionStatus(false, "Modo Local");
+      }
+    }
+
+
+  </script>
+</body>
+</html>
