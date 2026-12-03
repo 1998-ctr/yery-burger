@@ -1273,11 +1273,12 @@
           showToast("No se encontró el identificador del pedido en el servidor. Refresca la pantalla.");
           return;
         }
-        const { _db_id, ...orderData } = updatedOrder;
-        const { error } = await sbClient.from("orders")
-          .update({ order_data: orderData }).eq("id", _db_id);
-        if (error) {
-          console.error("Error actualizando pedido:", error);
+        const { data: saved, error } = await sbClient.rpc("update_kitchen_order_status", {
+          p_order_id: order._db_id,
+          p_next_status: nextStatus
+        });
+        if (error || saved !== true) {
+          console.error("Error actualizando estado del pedido:", error);
           showToast("No se pudo guardar el cambio de estado en Supabase");
           return;
         }
@@ -1496,9 +1497,13 @@
     }
 
     async function verifyKdsAdmin(userId) {
-      const { data, error } = await sbClient.from("admin_users")
+      const { data: adminData, error: adminError } = await sbClient.from("admin_users")
         .select("user_id").eq("user_id", userId).maybeSingle();
-      return !error && !!data;
+      if (!adminError && adminData) return true;
+
+      const { data: kitchenData, error: kitchenError } = await sbClient.from("kitchen_users")
+        .select("user_id").eq("user_id", userId).eq("active", true).maybeSingle();
+      return !kitchenError && !!kitchenData;
     }
 
     async function startKdsSession(user) {
