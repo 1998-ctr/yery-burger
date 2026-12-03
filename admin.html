@@ -743,6 +743,9 @@
     .products-table th,.products-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
     .products-table th{color:var(--text-muted)}
     .product-status{font-size:.72rem;color:var(--text-muted)}
+    .product-image-preview{width:100%;max-width:220px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:var(--bg-elevated);display:none;margin-top:8px}
+    .product-image-cell{width:58px;height:48px;object-fit:cover;border-radius:7px;background:var(--bg-elevated)}
+    .product-image-help{font-size:.72rem;color:var(--text-muted);margin-top:5px}
     .admin-hidden{display:none!important}
     @media(max-width:800px){.products-layout{grid-template-columns:1fr}.products-list{overflow-x:auto}.products-table{min-width:560px}}
   </style>
@@ -805,6 +808,7 @@
             <div class="form-group"><label for="product-category">Categoría</label><select id="product-category" required></select></div>
             <button type="button" class="mini-btn" onclick="addAdminCategory()">+ Crear categoría</button>
             <div class="form-group" style="margin-top:12px"><label for="product-price">Precio (RD$)</label><input id="product-price" type="number" min="0" step="0.01" required /></div>
+            <div class="form-group"><label for="product-image">Foto del producto</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewProductImage(event)" /><span class="product-image-help">JPG, PNG o WebP. Máximo 5 MB.</span><img id="product-image-preview" class="product-image-preview" alt="Vista previa de la foto del producto" /><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="product-remove-image" type="checkbox" /> Quitar foto actual</label></div>
             <div class="products-checks">
               <label><input id="product-active" type="checkbox" checked /> Activo</label>
               <label><input id="product-available" type="checkbox" checked /> Disponible</label>
@@ -1544,7 +1548,7 @@
       if (target) target.textContent = "Cargando productos…";
       const [catsResult, productsResult] = await Promise.all([
         sbClient.from("categories").select("id,name").order("sort_order"),
-        sbClient.from("products").select("id,name,price,category_id,is_active,is_available,sort_order,categories(name)").order("sort_order")
+        sbClient.from("products").select("id,name,price,category_id,image_url,is_active,is_available,sort_order,categories(name)").order("sort_order")
       ]);
       if (catsResult.error || productsResult.error) {
         if (target) target.textContent = "No se pudo leer el catálogo. Verifica permisos y exposición de las tablas en Supabase.";
@@ -1562,8 +1566,8 @@
       const target = document.getElementById("admin-products-list");
       if (!target) return;
       if (!adminProducts.length) { target.textContent = "No hay productos registrados."; return; }
-      target.innerHTML = '<table class="products-table"><thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>' +
-        adminProducts.map(p => '<tr><td><strong>' + escapeAdminHtml(p.name) + '</strong><div class="product-status">' + escapeAdminHtml(p.id) + '</div></td><td>' + escapeAdminHtml(p.categories?.name || "—") + '</td><td>' + formatRD(Number(p.price)) + '</td><td>' + (p.is_active ? "Activo" : "Inactivo") + ' / ' + (p.is_available ? "Disponible" : "Agotado") + '</td><td><button class="mini-btn primary" onclick="editAdminProduct(\'' + escapeAdminHtml(p.id) + '\')">Editar</button></td></tr>').join("") +
+      target.innerHTML = '<table class="products-table"><thead><tr><th>Foto</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>' +
+        adminProducts.map(p => '<tr><td>' + (p.image_url ? '<img class="product-image-cell" src="' + escapeAdminHtml(p.image_url) + '" alt="">' : '—') + '</td><td><strong>' + escapeAdminHtml(p.name) + '</strong><div class="product-status">' + escapeAdminHtml(p.id) + '</div></td><td>' + escapeAdminHtml(p.categories?.name || "—") + '</td><td>' + formatRD(Number(p.price)) + '</td><td>' + (p.is_active ? "Activo" : "Inactivo") + ' / ' + (p.is_available ? "Disponible" : "Agotado") + '</td><td><button class="mini-btn primary" onclick="editAdminProduct(\\'' + escapeAdminHtml(p.id) + '\\')">Editar</button></td></tr>').join("") +
         '</tbody></table>';
     }
 
@@ -1576,6 +1580,11 @@
       document.getElementById("product-price").value = p.price;
       document.getElementById("product-active").checked = p.is_active;
       document.getElementById("product-available").checked = p.is_available;
+      document.getElementById("product-image").value = "";
+      document.getElementById("product-remove-image").checked = false;
+      const preview = document.getElementById("product-image-preview");
+      preview.src = p.image_url || "";
+      preview.style.display = p.image_url ? "block" : "none";
       document.getElementById("product-form-title").textContent = "Editar producto";
       document.getElementById("product-name").focus();
     }
@@ -1585,7 +1594,28 @@
       document.getElementById("product-id").value = "";
       document.getElementById("product-active").checked = true;
       document.getElementById("product-available").checked = true;
+      document.getElementById("product-image").value = "";
+      document.getElementById("product-remove-image").checked = false;
+      const preview = document.getElementById("product-image-preview");
+      preview.removeAttribute("src");
+      preview.style.display = "none";
       document.getElementById("product-form-title").textContent = "Agregar producto";
+    }
+
+    function previewProductImage(event) {
+      const file = event.target.files?.[0];
+      const preview = document.getElementById("product-image-preview");
+      if (!file) return;
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        event.target.value = "";
+        preview.removeAttribute("src");
+        preview.style.display = "none";
+        showToast("Usa JPG, PNG o WebP de máximo 5 MB.");
+        return;
+      }
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      document.getElementById("product-remove-image").checked = false;
     }
 
     async function addAdminCategory() {
@@ -1601,7 +1631,12 @@
     async function saveAdminProduct(event) {
       event.preventDefault();
       if (!sbClient) return;
-      const id = document.getElementById("product-id").value;
+      let id = document.getElementById("product-id").value;
+      if (!id) id = "prod-" + crypto.randomUUID();
+      const existingProduct = adminProducts.find(p => p.id === id);
+      const imageFile = document.getElementById("product-image").files?.[0];
+      const removeImage = document.getElementById("product-remove-image").checked;
+      let imageUrl = removeImage ? null : (existingProduct?.image_url || null);
       const product = {
         name: document.getElementById("product-name").value.trim(),
         category_id: document.getElementById("product-category").value,
@@ -1610,12 +1645,21 @@
         is_available: document.getElementById("product-available").checked,
         updated_at: new Date().toISOString()
       };
+      if (imageFile) {
+        const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : "jpg";
+        const imagePath = id + "/" + Date.now() + "." + extension;
+        const { error: uploadError } = await sbClient.storage.from("product-images").upload(imagePath, imageFile, { contentType: imageFile.type, upsert: false });
+        if (uploadError) { console.error(uploadError); showToast("No se pudo subir la foto. Verifica tu sesión e inténtalo de nuevo."); return; }
+        const { data: publicData } = sbClient.storage.from("product-images").getPublicUrl(imagePath);
+        imageUrl = publicData?.publicUrl || null;
+      }
+      product.image_url = imageUrl;
       if (!product.name || !product.category_id || !Number.isFinite(product.price) || product.price < 0) {
         showToast("Revisa el nombre, categoría y precio."); return;
       }
       let result;
-      if (id) result = await sbClient.from("products").update(product).eq("id", id);
-      else result = await sbClient.from("products").insert({ ...product, id: "prod-" + crypto.randomUUID(), sort_order: adminProducts.length + 1 });
+      if (existingProduct) result = await sbClient.from("products").update(product).eq("id", id);
+      else result = await sbClient.from("products").insert({ ...product, id, sort_order: adminProducts.length + 1 });
       if (result.error) { console.error(result.error); showToast("No se pudo guardar el producto."); return; }
       resetProductForm();
       await loadAdminProducts();
