@@ -1581,6 +1581,7 @@
       if (sbClient) await sbClient.auth.signOut();
       if (sbChannel) { await sbClient.removeChannel(sbChannel); sbChannel = null; }
       orders = [];
+      saveLocalOrders();
       renderAdmin();
       showAdminLogin("Sesión cerrada.");
     }
@@ -1754,6 +1755,8 @@
         const user = sessionData?.session?.user;
         if (!user || !(await verifyAdminMembership(user.id))) {
           if (user) await sbClient.auth.signOut();
+          orders = [];
+          saveLocalOrders();
           showAdminLogin();
           return;
         }
