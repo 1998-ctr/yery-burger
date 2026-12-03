@@ -798,6 +798,15 @@
     .form-group label, .stat-card small { color: var(--text-muted); }
     .admin-login-wrap { box-shadow: 0 12px 36px rgba(91,55,34,.12); }
     .toast { background: #fffaf2; color: var(--text-main); border-color: var(--brand-yellow); }
+    .inventory-panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin:14px 0; }
+    .inventory-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:12px 0; }
+    .inventory-form-grid label { display:flex; flex-direction:column; gap:5px; color:var(--text-muted); font-size:.8rem; font-weight:700; }
+    .inventory-form-grid input,.inventory-form-grid select { width:100%; min-width:0; background:var(--bg-card); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:10px; }
+    .inventory-table { width:100%; border-collapse:collapse; margin-top:12px; background:var(--bg-card); }
+    .inventory-table th,.inventory-table td { padding:9px; border-bottom:1px solid var(--border); text-align:left; font-size:.82rem; }
+    .inventory-low { color:#b42318; font-weight:800; }
+    .inventory-ok { color:#16803c; font-weight:800; }
+    .inventory-recipe-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); }
     .report-toolbar,.cash-fields { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:14px 0; }
     .report-toolbar label,.cash-fields label { display:flex; flex-direction:column; gap:5px; color:var(--text-muted); font-size:.8rem; font-weight:700; }
     .report-toolbar input,.cash-fields input { background:var(--bg-card); color:var(--text-main); border:1px solid var(--border); border-radius:8px; padding:10px; }
@@ -887,11 +896,52 @@
         <button id="tab-orders" class="admin-tab active" onclick="showAdminTab('orders')">Órdenes</button>
         <button id="tab-products" class="admin-tab" onclick="showAdminTab('products')">Productos y menú</button>
         <button id="tab-reports" class="admin-tab" onclick="showAdminTab('reports')">Ventas y caja</button>
+        <button id="tab-inventory" class="admin-tab" onclick="showAdminTab('inventory')">Inventario</button>
       </div>
       <div id="admin-orders-area">
         <div class="stats-grid" id="admin-stats"></div>
         <div class="kanban-board" id="kanban-board"></div>
       </div>
+      <section id="admin-inventory-area" class="admin-hidden">
+        <h2>Inventario de ingredientes</h2>
+        <p class="report-note">Registra ingredientes, controla existencias y vincúlalos a los productos del menú para descontarlos automáticamente cuando cocina inicie la preparación.</p>
+        <div class="inventory-panels">
+          <form class="cash-close-card" onsubmit="addInventoryIngredient(event)">
+            <h3>Agregar ingrediente</h3>
+            <div class="inventory-form-grid">
+              <label>Nombre<input id="ingredient-name" maxlength="100" required placeholder="Ej. Carne de res"></label>
+              <label>Unidad<select id="ingredient-unit"><option value="g">Gramos (g)</option><option value="kg">Kilogramos (kg)</option><option value="ml">Mililitros (ml)</option><option value="l">Litros (l)</option><option value="unidad">Unidad</option></select></label>
+              <label>Existencia inicial<input id="ingredient-initial" type="number" min="0" step="0.001" value="0"></label>
+              <label>Alerta de stock mínimo<input id="ingredient-minimum" type="number" min="0" step="0.001" value="0"></label>
+              <label>Costo por unidad (RD$)<input id="ingredient-cost" type="number" min="0" step="0.01" value="0"></label>
+            </div>
+            <button class="btn-primary" type="submit">Guardar ingrediente</button>
+          </form>
+          <form class="cash-close-card" onsubmit="addInventoryMovement(event)">
+            <h3>Entrada o ajuste de existencia</h3>
+            <div class="inventory-form-grid">
+              <label>Ingrediente<select id="movement-ingredient" required></select></label>
+              <label>Tipo<select id="movement-type"><option value="restock">Entrada / compra</option><option value="adjustment">Ajuste manual (+ o -)</option></select></label>
+              <label>Cantidad<input id="movement-quantity" type="number" step="0.001" required placeholder="Ej. 500 o -20"></label>
+              <label>Motivo<input id="movement-reason" maxlength="200" placeholder="Ej. Compra a suplidor"></label>
+            </div>
+            <button class="btn-secondary" type="submit">Registrar movimiento</button>
+          </form>
+        </div>
+        <div class="cash-close-card"><h3>Existencias actuales</h3><div id="inventory-ingredients-list">Cargando inventario…</div></div>
+        <div class="cash-close-card">
+          <h3>Recetas por producto</h3>
+          <p class="report-note">Indica cuánto ingrediente consume una unidad de cada producto. Usa siempre la unidad configurada en el ingrediente.</p>
+          <form class="inventory-form-grid" onsubmit="saveProductRecipe(event)">
+            <label>Producto<select id="recipe-product" required onchange="loadProductRecipeList()"></select></label>
+            <label>Ingrediente<select id="recipe-ingredient" required></select></label>
+            <label>Cantidad por producto<input id="recipe-quantity" type="number" min="0.001" step="0.001" required placeholder="Ej. 150"></label>
+            <button class="btn-primary" type="submit">Guardar ingrediente en receta</button>
+          </form>
+          <div id="product-recipe-list">Selecciona un producto para ver su receta.</div>
+        </div>
+        <div class="cash-close-card"><h3>Movimientos recientes</h3><div id="inventory-movements-list">Sin movimientos registrados.</div></div>
+      </section>
       <section id="admin-reports-area" class="admin-hidden">
         <div class="report-toolbar">
           <label>Desde<input id="report-from" type="date"></label>
@@ -1778,16 +1828,20 @@
       showToast("Pedido "+order.id+" guardado y enviado a cocina.");
     }
 
-    function showAdminTab(tab) {
+    async function showAdminTab(tab) {
       const ordersTab = tab === "orders";
       const productsTab = tab === "products";
+      const inventoryTab = tab === "inventory";
       document.getElementById("admin-orders-area").classList.toggle("admin-hidden", !ordersTab);
       document.getElementById("admin-products-area").classList.toggle("admin-hidden", !productsTab);
       document.getElementById("admin-reports-area").classList.toggle("admin-hidden", tab !== "reports");
+      document.getElementById("admin-inventory-area").classList.toggle("admin-hidden", !inventoryTab);
       document.getElementById("tab-orders").classList.toggle("active", ordersTab);
       document.getElementById("tab-products").classList.toggle("active", productsTab);
       document.getElementById("tab-reports").classList.toggle("active", tab === "reports");
-      if (productsTab) loadAdminProducts();
+      document.getElementById("tab-inventory").classList.toggle("active", inventoryTab);
+      if (productsTab || inventoryTab) await loadAdminProducts();
+      if (inventoryTab) await loadInventoryData();
       if (tab === "reports") { setDefaultReportDates(); renderSalesReport(); }
     }
 
@@ -1880,6 +1934,86 @@
 
     function escapeAdminHtml(value) {
       return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+    }
+
+    let inventoryIngredients = [];
+    async function loadInventoryData() {
+      const [ingredientsResult,movementsResult]=await Promise.all([
+        sbClient.from("inventory_ingredients").select("*").order("name"),
+        sbClient.from("inventory_movements").select("id,created_at,quantity_change,movement_type,reason,inventory_ingredients(name,unit)").order("created_at",{ascending:false}).limit(30)
+      ]);
+      if(ingredientsResult.error || movementsResult.error) {
+        console.error("Error cargando inventario:",ingredientsResult.error||movementsResult.error);
+        showToast("No se pudo cargar el inventario. Revisa permisos y tablas."); return;
+      }
+      inventoryIngredients=ingredientsResult.data||[];
+      renderInventoryIngredients(); renderInventorySelectors(); renderInventoryMovements(movementsResult.data||[]);
+      await loadProductRecipeList();
+    }
+    function renderInventorySelectors() {
+      const opts='<option value="">Selecciona ingrediente…</option>'+inventoryIngredients.map(i=>'<option value="'+i.id+'">'+escapeAdminHtml(i.name)+' ('+i.unit+')</option>').join("");
+      document.getElementById("movement-ingredient").innerHTML=opts;
+      document.getElementById("recipe-ingredient").innerHTML=opts;
+      const product=document.getElementById("recipe-product"), previous=product.value;
+      product.innerHTML='<option value="">Selecciona producto…</option>'+adminProducts.map(p=>'<option value="'+escapeAdminHtml(p.id)+'">'+escapeAdminHtml(p.name)+'</option>').join("");
+      if(previous&&adminProducts.some(p=>p.id===previous))product.value=previous;
+    }
+    function renderInventoryIngredients() {
+      const target=document.getElementById("inventory-ingredients-list");
+      if(!inventoryIngredients.length){target.textContent="Todavía no has registrado ingredientes.";return;}
+      target.innerHTML='<table class="inventory-table"><thead><tr><th>Ingrediente</th><th>Existencia</th><th>Mínimo</th><th>Costo / unidad</th><th>Estado</th></tr></thead><tbody>'+
+        inventoryIngredients.map(i=>{const low=Number(i.stock_quantity)<=Number(i.minimum_stock);return '<tr><td>'+escapeAdminHtml(i.name)+' ('+i.unit+')</td><td>'+Number(i.stock_quantity).toLocaleString("es-DO")+'</td><td>'+Number(i.minimum_stock).toLocaleString("es-DO")+'</td><td>'+formatRD(i.unit_cost)+'</td><td class="'+(low?'inventory-low':'inventory-ok')+'">'+(low?'Stock bajo':'Disponible')+'</td></tr>';}).join("")+'</tbody></table>';
+    }
+    function renderInventoryMovements(rows) {
+      const target=document.getElementById("inventory-movements-list");
+      if(!rows.length){target.textContent="Todavía no hay movimientos.";return;}
+      target.innerHTML='<table class="inventory-table"><thead><tr><th>Fecha</th><th>Ingrediente</th><th>Tipo</th><th>Cantidad</th><th>Motivo</th></tr></thead><tbody>'+
+        rows.map(m=>'<tr><td>'+new Date(m.created_at).toLocaleString("es-DO")+'</td><td>'+escapeAdminHtml(m.inventory_ingredients?.name||"Ingrediente")+'</td><td>'+escapeAdminHtml(m.movement_type)+'</td><td>'+Number(m.quantity_change).toLocaleString("es-DO")+'</td><td>'+escapeAdminHtml(m.reason||"—")+'</td></tr>').join("")+'</tbody></table>';
+    }
+    async function addInventoryIngredient(event) {
+      event.preventDefault();
+      const name=document.getElementById("ingredient-name").value.trim(), initial=Number(document.getElementById("ingredient-initial").value||0), minimum=Number(document.getElementById("ingredient-minimum").value||0), cost=Number(document.getElementById("ingredient-cost").value||0);
+      if(!name||initial<0||minimum<0||cost<0){showToast("Revisa los datos del ingrediente.");return;}
+      const {data,error}=await sbClient.from("inventory_ingredients").insert({name,unit:document.getElementById("ingredient-unit").value,stock_quantity:0,minimum_stock:minimum,unit_cost:cost}).select("id").single();
+      if(error){console.error(error);showToast(error.code==="23505"?"Ya existe un ingrediente con ese nombre.":"No se pudo guardar el ingrediente.");return;}
+      if(initial>0){const {error:moveError}=await sbClient.from("inventory_movements").insert({ingredient_id:data.id,quantity_change:initial,movement_type:"restock",reason:"Existencia inicial"});if(moveError){console.error(moveError);showToast("Ingrediente creado, pero falló la existencia inicial.");}}
+      document.getElementById("ingredient-name").value="";document.getElementById("ingredient-initial").value="0";
+      await loadInventoryData();showToast("Ingrediente guardado.");
+    }
+    async function addInventoryMovement(event) {
+      event.preventDefault();
+      const ingredientId=document.getElementById("movement-ingredient").value,type=document.getElementById("movement-type").value;
+      let quantity=Number(document.getElementById("movement-quantity").value);
+      if(type==="restock")quantity=Math.abs(quantity);
+      if(!ingredientId||!Number.isFinite(quantity)||quantity===0){showToast("Indica un ingrediente y una cantidad distinta de cero.");return;}
+      const reason=document.getElementById("movement-reason").value.trim();
+      const {data:userData}=await sbClient.auth.getUser();
+      const {error}=await sbClient.from("inventory_movements").insert({ingredient_id:ingredientId,quantity_change:quantity,movement_type:type,reason,created_by:userData.user?.id||null});
+      if(error){console.error(error);showToast(error.code==="23514"?"El ajuste dejaría la existencia por debajo de cero.":"No se pudo registrar el movimiento.");return;}
+      document.getElementById("movement-quantity").value="";document.getElementById("movement-reason").value="";
+      await loadInventoryData();showToast("Movimiento registrado y existencia actualizada.");
+    }
+    async function saveProductRecipe(event) {
+      event.preventDefault();
+      const productId=document.getElementById("recipe-product").value, ingredientId=document.getElementById("recipe-ingredient").value, quantity=Number(document.getElementById("recipe-quantity").value);
+      if(!productId||!ingredientId||!Number.isFinite(quantity)||quantity<=0){showToast("Completa producto, ingrediente y cantidad.");return;}
+      const {error}=await sbClient.from("product_recipes").upsert({product_id:productId,ingredient_id:ingredientId,quantity_per_product:quantity},{onConflict:"product_id,ingredient_id"});
+      if(error){console.error(error);showToast("No se pudo guardar el ingrediente en la receta.");return;}
+      document.getElementById("recipe-quantity").value="";await loadProductRecipeList();showToast("Receta actualizada.");
+    }
+    async function loadProductRecipeList() {
+      const target=document.getElementById("product-recipe-list"), productId=document.getElementById("recipe-product")?.value;
+      if(!target)return;if(!productId){target.textContent="Selecciona un producto para ver su receta.";return;}
+      const {data,error}=await sbClient.from("product_recipes").select("product_id,ingredient_id,quantity_per_product,inventory_ingredients(name,unit)").eq("product_id",productId);
+      if(error){console.error(error);target.textContent="No se pudo cargar la receta.";return;}
+      if(!data?.length){target.textContent="Este producto todavía no tiene ingredientes vinculados.";return;}
+      target.innerHTML=data.map(r=>'<div class="inventory-recipe-row"><span>'+escapeAdminHtml(r.inventory_ingredients?.name||"Ingrediente")+': <strong>'+Number(r.quantity_per_product).toLocaleString("es-DO")+' '+escapeAdminHtml(r.inventory_ingredients?.unit||"")+'</strong> por producto</span><button class="mini-btn" type="button" onclick="removeProductRecipe(\''+r.product_id+'\',\''+r.ingredient_id+'\')">Quitar</button></div>').join("");
+    }
+    async function removeProductRecipe(productId,ingredientId) {
+      if(!confirm("¿Quitar este ingrediente de la receta?"))return;
+      const {error}=await sbClient.from("product_recipes").delete().eq("product_id",productId).eq("ingredient_id",ingredientId);
+      if(error){showToast("No se pudo quitar el ingrediente.");console.error(error);return;}
+      await loadProductRecipeList();showToast("Ingrediente quitado de la receta.");
     }
 
     async function loadAdminProducts() {
