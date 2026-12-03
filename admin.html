@@ -1567,7 +1567,7 @@
       if (!target) return;
       if (!adminProducts.length) { target.textContent = "No hay productos registrados."; return; }
       target.innerHTML = '<table class="products-table"><thead><tr><th>Foto</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>' +
-        adminProducts.map(p => '<tr><td>' + (p.image_url ? '<img class="product-image-cell" src="' + escapeAdminHtml(p.image_url) + '" alt="">' : '—') + '</td><td><strong>' + escapeAdminHtml(p.name) + '</strong><div class="product-status">' + escapeAdminHtml(p.id) + '</div></td><td>' + escapeAdminHtml(p.categories?.name || "—") + '</td><td>' + formatRD(Number(p.price)) + '</td><td>' + (p.is_active ? "Activo" : "Inactivo") + ' / ' + (p.is_available ? "Disponible" : "Agotado") + '</td><td><button class="mini-btn primary" onclick="editAdminProduct(\\'' + escapeAdminHtml(p.id) + '\\')">Editar</button></td></tr>').join("") +
+        adminProducts.map(p => '<tr><td>' + (p.image_url ? '<img class="product-image-cell" src="' + escapeAdminHtml(p.image_url) + '" alt="">' : '—') + '</td><td><strong>' + escapeAdminHtml(p.name) + '</strong><div class="product-status">' + escapeAdminHtml(p.id) + '</div></td><td>' + escapeAdminHtml(p.categories?.name || "—") + '</td><td>' + formatRD(Number(p.price)) + '</td><td>' + (p.is_active ? "Activo" : "Inactivo") + ' / ' + (p.is_available ? "Disponible" : "Agotado") + '</td><td><button class="mini-btn primary" onclick="editAdminProduct(\'' + escapeAdminHtml(p.id) + '\')">Editar</button></td></tr>').join("") +
         '</tbody></table>';
     }
 
