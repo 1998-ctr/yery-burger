@@ -748,6 +748,62 @@
     .product-image-help{font-size:.72rem;color:var(--text-muted);margin-top:5px}
     .admin-hidden{display:none!important}
     @media(max-width:800px){.products-layout{grid-template-columns:1fr}.products-list{overflow-x:auto}.products-table{min-width:560px}}
+  
+    /* Tema American Fast Food: identidad visual compartida */
+    :root {
+      --bg-main: #f6efe4;
+      --bg-elevated: #fffaf2;
+      --bg-card: #ffffff;
+      --bg-hover: #f1e5d5;
+      --border: rgba(91, 55, 34, 0.18);
+      --text-main: #30231b;
+      --text-muted: #79695d;
+      --brand-red: #c62828;
+      --brand-red-dark: #8e1b1b;
+      --brand-yellow: #f4c542;
+      --brand-green: #39764a;
+      --brand-green-light: #4d925d;
+      --radius: 14px;
+    }
+    body { background: var(--bg-main); color: var(--text-main); }
+    .topbar { background: rgba(246, 239, 228, .96); border-bottom-color: var(--border); }
+    .logo-badge { box-shadow: 0 4px 16px rgba(198, 40, 40, .2); }
+    .logo-badge .yb-name { text-shadow: 1px 1px 0 rgba(65,35,20,.45); }
+    .brand-meta strong, .menu-item-name, .stat-card strong { color: var(--text-main); }
+    .brand-meta span, .section-header p { color: var(--text-muted); }
+    .nav-switcher, .kanban-col, .drawer, .modal, .admin-login-wrap {
+      background: var(--bg-elevated); border-color: var(--border);
+    }
+    .nav-btn:hover, .btn-secondary:hover, .mini-btn:hover { background: var(--bg-hover); }
+    .nav-btn.active, .btn-primary, .add-btn { background: var(--brand-yellow); color: #30231b; }
+    .btn-primary:hover, .add-btn:hover { background: #e7b52e; }
+    .btn-secondary, .mini-btn, .search-input, .form-group input,
+    .form-group select, .form-group textarea {
+      background: var(--bg-card); color: var(--text-main); border-color: var(--border);
+    }
+    .stat-card, .order-card, .kds-ticket, .menu-card {
+      background: var(--bg-card); border-color: var(--border); color: var(--text-main);
+      box-shadow: 0 5px 18px rgba(91,55,34,.06);
+    }
+    .kanban-col { background: #f0e5d7; }
+    .kanban-col-header, .order-top { color: var(--text-main); }
+    .badge-count { background: #fff6e8; color: var(--text-main); border-color: var(--border); }
+    .mini-btn.primary, .cart-trigger { background: var(--brand-red); border-color: var(--brand-red); color: #fff; }
+    .mini-btn.primary:hover, .cart-trigger:hover { background: var(--brand-red-dark); }
+    .price-tag { color: var(--brand-green); }
+    .kds-ticket.recibida { border-color: var(--brand-yellow); }
+    .kds-ticket.preparacion { border-color: var(--brand-red); }
+    .kds-ticket.lista { border-color: var(--brand-green); }
+    .kds-ticket .badge-count { background: #fff4d8; }
+    .form-group label, .stat-card small { color: var(--text-muted); }
+    .admin-login-wrap { box-shadow: 0 12px 36px rgba(91,55,34,.12); }
+    .toast { background: #fffaf2; color: var(--text-main); border-color: var(--brand-yellow); }
+    code { color: var(--brand-red-dark); }
+    @media (max-width: 640px) {
+      .topbar { padding: 10px 12px; }
+      .section-header h2 { color: var(--brand-red-dark); }
+    }
+
   </style>
 </head>
 <body>
