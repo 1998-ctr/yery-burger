@@ -1437,6 +1437,41 @@
         </div>`;
     }
 
+    function printOrderReceipt(orderId) {
+      const order = orders.find(item => item.id === orderId);
+      if (!order) { showToast("No se encontró ese pedido."); return; }
+      const receiptWindow = window.open("", "_blank", "width=420,height=720");
+      if (!receiptWindow) { showToast("Permite las ventanas emergentes para imprimir el recibo."); return; }
+      const safe = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+      const date = new Date(order.created_at || Date.now()).toLocaleString("es-DO", {dateStyle:"medium",timeStyle:"short"});
+      const items = (order.items || []).map(item => `
+        <tr><td>${safe(item.qty)} × ${safe(item.name)}</td><td>${formatRD(Number(item.price || 0) * Number(item.qty || 0))}</td></tr>`
+      ).join("");
+      receiptWindow.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recibo ${safe(order.id)}</title>
+        <style>
+          *{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#171717;width:320px;margin:20px auto;padding:12px}
+          header{text-align:center;border-bottom:1px dashed #777;padding-bottom:12px;margin-bottom:12px}
+          h1{font-size:23px;margin:0 0 5px}p{margin:4px 0}.muted{color:#555;font-size:12px}
+          table{width:100%;border-collapse:collapse;margin:14px 0}td{padding:7px 0;border-bottom:1px dashed #ccc}
+          td:last-child{text-align:right;white-space:nowrap}.total{font-size:19px;font-weight:bold;border-top:2px solid #222;padding-top:10px;text-align:right}
+          footer{text-align:center;border-top:1px dashed #777;margin-top:18px;padding-top:12px;font-size:12px}
+          @media print{body{margin:0 auto;padding:4px;width:72mm}@page{margin:4mm}}
+        </style></head><body>
+        <header><h1>Yery Burger</h1><p>American Fast Food</p><p class="muted">San Cristóbal, República Dominicana</p></header>
+        <p><strong>Pedido:</strong> ${safe(order.id)}</p><p><strong>Fecha:</strong> ${safe(date)}</p>
+        <p><strong>Cliente:</strong> ${safe(order.customer_name || "Cliente")}</p>
+        ${order.customer_phone ? `<p><strong>Teléfono:</strong> ${safe(order.customer_phone)}</p>` : ""}
+        <p><strong>Modalidad:</strong> ${safe(order.delivery_type || "No especificada")}</p>
+        ${order.address ? `<p><strong>Dirección / mesa:</strong> ${safe(order.address)}</p>` : ""}
+        ${order.payment_method ? `<p><strong>Pago:</strong> ${safe(order.payment_method)}</p>` : ""}
+        <table><tbody>${items}</tbody></table>
+        <div class="total">TOTAL: ${formatRD(order.total)}</div>
+        ${order.notes ? `<p><strong>Notas:</strong> ${safe(order.notes)}</p>` : ""}
+        <footer>¡Gracias por preferir Yery Burger!<br>Conserve este recibo.</footer>
+        <script>window.onload=()=>window.print();</script></body></html>`);
+      receiptWindow.document.close();
+    }
+
     function renderAdmin() {
       if (!document.getElementById("admin-stats") || !document.getElementById("kanban-board")) return;
       const totalVentas = orders
@@ -1479,6 +1514,7 @@
                           ${o.notes ? `<div style="color:var(--brand-yellow); margin-top:3px;">Nota: ${o.notes}</div>` : ""}
                         </div>
                         <div class="order-actions">
+                          <button class="mini-btn" onclick="printOrderReceipt('${o.id}')">🧾 Imprimir recibo</button>
                           ${nextCol ? `<button class="mini-btn primary" onclick="updateOrderStatus('${o.id}', '${nextCol.key}')">Mover a ${nextCol.label} →</button>` : ""}
                         </div>
                       </div>`
