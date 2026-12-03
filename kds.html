@@ -1250,7 +1250,6 @@
     function renderTracker(order, searchedCode = "") {
       const box = document.getElementById("tracker-result");
       if (!box) return;
-       = document.getElementById("tracker-result");
       if (!order) {
         box.innerHTML = searchedCode
           ? `No se encontró ninguna orden con el código <strong>${searchedCode}</strong>.`
