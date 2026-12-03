@@ -1481,7 +1481,9 @@
           .update({ order_data: orderData }).eq("id", _db_id);
         if (error) {
           console.error("Error actualizando pedido:", error);
-          showToast("No se pudo guardar el cambio de estado en Supabase");
+          showToast(error.code === "23514" && nextStatus === "preparacion"
+            ? "Stock insuficiente: revisa las existencias y las recetas antes de iniciar."
+            : "No se pudo guardar el cambio de estado en Supabase");
           return;
         }
       }
@@ -1890,7 +1892,7 @@
         <table class="report-table"><thead><tr><th>Forma de pago</th><th>Pedidos</th><th>Total</th></tr></thead><tbody>
         ${paymentRows.map(p=>`<tr><td>${escapeAdminHtml(p.method)}</td><td>${p.count}</td><td>${formatRD(p.total)}</td></tr>`).join("")}
         </tbody></table>
-        <p class="report-note">Período: ${from} al ${to}. Se excluyen pedidos cancelados. Las ventas registradas incluyen pedidos en todos los estados.</p>`;
+        <p class="report-note">Período: ${from} al ${to}. Se excluyen pedidos cancelados. Las ventas registradas incluyen pedidos en todos los estados. La forma de pago indica lo seleccionado, no confirma por sí sola que el pedido fue cobrado.</p>`;
       renderCashClose();
     }
     function getCashSummary() {
@@ -1909,11 +1911,11 @@
       target.innerHTML=`
         <div class="report-grid">
           <div class="report-card"><small>Pedidos en efectivo</small><strong>${summary.count}</strong></div>
-          <div class="report-card"><small>Ventas en efectivo</small><strong>${formatRD(summary.total)}</strong></div>
+          <div class="report-card"><small>Pedidos marcados como efectivo</small><strong>${formatRD(summary.total)}</strong></div>
           <div class="report-card"><small>Efectivo esperado (fondo + ventas)</small><strong>${formatRD(expected)}</strong></div>
           ${difference===null?"":`<div class="report-card"><small>Diferencia de caja</small><strong>${formatRD(difference)}</strong></div>`}
         </div>
-        ${difference===null?'<p class="report-note">Introduce el efectivo contado para calcular sobrante o faltante.</p>':`<p class="cash-result">${Math.abs(difference)<0.005?"Caja cuadrada":difference>0?"Sobrante de caja":"Faltante de caja"}: ${formatRD(Math.abs(difference))}</p>`}`;
+        ${difference===null?'<p class="report-note">Introduce el efectivo contado para calcular sobrante o faltante. El cálculo supone que los pedidos marcados como efectivo ya fueron cobrados.</p>':`<p class="cash-result">${Math.abs(difference)<0.005?"Caja cuadrada":difference>0?"Sobrante de caja":"Faltante de caja"}: ${formatRD(Math.abs(difference))}</p>`}`;
     }
     function printSalesReport() {
       const target=document.getElementById("report-results");
