@@ -725,9 +725,40 @@
       color: var(--text-muted);
       font-size: 0.82rem;
     }
+  
+    .admin-login-wrap{max-width:440px;margin:8vh auto;padding:24px;background:var(--bg-card);border:1px solid var(--border);border-radius:16px}
+    .admin-login-wrap h2{color:var(--brand-yellow);font-size:2rem;margin-bottom:8px}
+    .admin-login-wrap p{color:var(--text-muted);font-size:.88rem;margin-bottom:16px}
+    .admin-login-wrap .form-group{margin-bottom:12px}
+    .admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+    .admin-tab{border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-muted);padding:9px 14px;border-radius:9px;font-weight:800;cursor:pointer}
+    .admin-tab.active{background:var(--brand-yellow);color:#111;border-color:var(--brand-yellow)}
+    .products-layout{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;align-items:start}
+    .products-form,.products-list{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:16px}
+    .products-form h3,.products-list h3{color:var(--brand-yellow);font-size:1.5rem;margin-bottom:12px}
+    .products-form .form-group{margin-bottom:11px}
+    .products-form input,.products-form select{width:100%;background:var(--bg-elevated);border:1px solid var(--border);color:var(--text-main);padding:9px 11px;border-radius:9px}
+    .products-checks{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 14px;font-size:.82rem}
+    .products-table{width:100%;border-collapse:collapse;font-size:.82rem}
+    .products-table th,.products-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+    .products-table th{color:var(--text-muted)}
+    .product-status{font-size:.72rem;color:var(--text-muted)}
+    .admin-hidden{display:none!important}
+    @media(max-width:800px){.products-layout{grid-template-columns:1fr}.products-list{overflow-x:auto}.products-table{min-width:560px}}
   </style>
 </head>
 <body>
+
+  <section id="admin-login" class="admin-login-wrap">
+    <h2>Acceso administrativo</h2>
+    <p>Inicia sesión con la cuenta autorizada de Yery Burger.</p>
+    <form id="admin-login-form" onsubmit="adminLogin(event)">
+      <div class="form-group"><label for="admin-email">Correo electrónico</label><input id="admin-email" type="email" autocomplete="username" required /></div>
+      <div class="form-group"><label for="admin-password">Contraseña</label><input id="admin-password" type="password" autocomplete="current-password" required /></div>
+      <button class="btn-primary" type="submit" style="width:100%;justify-content:center">Iniciar sesión</button>
+      <p id="admin-login-message" role="alert" style="margin:12px 0 0"></p>
+    </form>
+  </section>
   <header class="topbar">
     <a href="./" class="brand-logo">
       <div class="logo-badge"><span class="yb-name">Yery Burger</span><span class="yb-tag">A TU GUSTO</span></div>
@@ -750,13 +781,45 @@
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+
           <button class="btn-secondary" onclick="syncOrders()">🔄 Actualizar</button>
+          <button class="btn-secondary" onclick="adminLogout()">Cerrar sesión</button>
           <button class="btn-primary" onclick="seedSampleOrder()">+ Nueva Orden Demo</button>
         </div>
       </div>
 
-      <div class="stats-grid" id="admin-stats"></div>
-      <div class="kanban-board" id="kanban-board"></div>
+      <div class="admin-tabs">
+        <button id="tab-orders" class="admin-tab active" onclick="showAdminTab('orders')">Órdenes</button>
+        <button id="tab-products" class="admin-tab" onclick="showAdminTab('products')">Productos y menú</button>
+      </div>
+      <div id="admin-orders-area">
+        <div class="stats-grid" id="admin-stats"></div>
+        <div class="kanban-board" id="kanban-board"></div>
+      </div>
+      <div id="admin-products-area" class="admin-hidden">
+        <div class="products-layout">
+          <form class="products-form" id="product-form" onsubmit="saveAdminProduct(event)">
+            <h3 id="product-form-title">Agregar producto</h3>
+            <input type="hidden" id="product-id" />
+            <div class="form-group"><label for="product-name">Nombre</label><input id="product-name" maxlength="120" required /></div>
+            <div class="form-group"><label for="product-category">Categoría</label><select id="product-category" required></select></div>
+            <button type="button" class="mini-btn" onclick="addAdminCategory()">+ Crear categoría</button>
+            <div class="form-group" style="margin-top:12px"><label for="product-price">Precio (RD$)</label><input id="product-price" type="number" min="0" step="0.01" required /></div>
+            <div class="products-checks">
+              <label><input id="product-active" type="checkbox" checked /> Activo</label>
+              <label><input id="product-available" type="checkbox" checked /> Disponible</label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-primary" type="submit">Guardar producto</button>
+              <button class="btn-secondary" type="button" onclick="resetProductForm()">Limpiar</button>
+            </div>
+          </form>
+          <div class="products-list">
+            <div class="section-header"><h3>Catálogo actual</h3><button class="btn-secondary" type="button" onclick="loadAdminProducts()">Actualizar</button></div>
+            <div id="admin-products-list">Cargando productos…</div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1415,53 +1478,193 @@
       }
     }
 
+    let adminProducts = [];
+    let adminCategories = [];
+
+    function showAdminLogin(message="") {
+      document.getElementById("admin-login").classList.remove("admin-hidden");
+      document.getElementById("view-admin").classList.add("admin-hidden");
+      document.getElementById("admin-login-message").textContent = message;
+    }
+
+    function showAdminDashboard() {
+      document.getElementById("admin-login").classList.add("admin-hidden");
+      document.getElementById("view-admin").classList.remove("admin-hidden");
+    }
+
+    async function verifyAdminMembership(userId) {
+      const { data, error } = await sbClient.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle();
+      return !error && !!data;
+    }
+
+    async function adminLogin(event) {
+      event.preventDefault();
+      if (!sbClient) { showAdminLogin("No se pudo conectar con Supabase."); return; }
+      const email = document.getElementById("admin-email").value.trim();
+      const password = document.getElementById("admin-password").value;
+      const message = document.getElementById("admin-login-message");
+      message.textContent = "Verificando acceso…";
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error || !data.user) { message.textContent = "No se pudo iniciar sesión. Verifica tus credenciales."; return; }
+      if (!(await verifyAdminMembership(data.user.id))) {
+        await sbClient.auth.signOut();
+        message.textContent = "Esta cuenta todavía no está autorizada como administrador.";
+        return;
+      }
+      showAdminDashboard();
+      await syncOrders();
+      await loadAdminProducts();
+      subscribeOrdersRealtime();
+    }
+
+    async function adminLogout() {
+      if (sbClient) await sbClient.auth.signOut();
+      if (sbChannel) { await sbClient.removeChannel(sbChannel); sbChannel = null; }
+      orders = [];
+      renderAdmin();
+      showAdminLogin("Sesión cerrada.");
+    }
+
+    function showAdminTab(tab) {
+      const ordersTab = tab === "orders";
+      document.getElementById("admin-orders-area").classList.toggle("admin-hidden", !ordersTab);
+      document.getElementById("admin-products-area").classList.toggle("admin-hidden", ordersTab);
+      document.getElementById("tab-orders").classList.toggle("active", ordersTab);
+      document.getElementById("tab-products").classList.toggle("active", !ordersTab);
+      if (!ordersTab) loadAdminProducts();
+    }
+
+    function escapeAdminHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+    }
+
+    async function loadAdminProducts() {
+      if (!sbClient) return;
+      const target = document.getElementById("admin-products-list");
+      if (target) target.textContent = "Cargando productos…";
+      const [catsResult, productsResult] = await Promise.all([
+        sbClient.from("categories").select("id,name").order("sort_order"),
+        sbClient.from("products").select("id,name,price,category_id,is_active,is_available,sort_order,categories(name)").order("sort_order")
+      ]);
+      if (catsResult.error || productsResult.error) {
+        if (target) target.textContent = "No se pudo leer el catálogo. Verifica permisos y exposición de las tablas en Supabase.";
+        console.error("Error cargando catálogo:", catsResult.error || productsResult.error);
+        return;
+      }
+      adminCategories = catsResult.data || [];
+      adminProducts = productsResult.data || [];
+      const select = document.getElementById("product-category");
+      if (select) select.innerHTML = adminCategories.map(c => '<option value="' + c.id + '">' + escapeAdminHtml(c.name) + '</option>').join("");
+      renderAdminProducts();
+    }
+
+    function renderAdminProducts() {
+      const target = document.getElementById("admin-products-list");
+      if (!target) return;
+      if (!adminProducts.length) { target.textContent = "No hay productos registrados."; return; }
+      target.innerHTML = '<table class="products-table"><thead><tr><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>' +
+        adminProducts.map(p => '<tr><td><strong>' + escapeAdminHtml(p.name) + '</strong><div class="product-status">' + escapeAdminHtml(p.id) + '</div></td><td>' + escapeAdminHtml(p.categories?.name || "—") + '</td><td>' + formatRD(Number(p.price)) + '</td><td>' + (p.is_active ? "Activo" : "Inactivo") + ' / ' + (p.is_available ? "Disponible" : "Agotado") + '</td><td><button class="mini-btn primary" onclick="editAdminProduct(\'' + escapeAdminHtml(p.id) + '\')">Editar</button></td></tr>').join("") +
+        '</tbody></table>';
+    }
+
+    function editAdminProduct(id) {
+      const p = adminProducts.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById("product-id").value = p.id;
+      document.getElementById("product-name").value = p.name;
+      document.getElementById("product-category").value = p.category_id;
+      document.getElementById("product-price").value = p.price;
+      document.getElementById("product-active").checked = p.is_active;
+      document.getElementById("product-available").checked = p.is_available;
+      document.getElementById("product-form-title").textContent = "Editar producto";
+      document.getElementById("product-name").focus();
+    }
+
+    function resetProductForm() {
+      document.getElementById("product-form").reset();
+      document.getElementById("product-id").value = "";
+      document.getElementById("product-active").checked = true;
+      document.getElementById("product-available").checked = true;
+      document.getElementById("product-form-title").textContent = "Agregar producto";
+    }
+
+    async function addAdminCategory() {
+      const name = prompt("Nombre de la nueva categoría:");
+      if (!name || !name.trim()) return;
+      const { error } = await sbClient.from("categories").insert({ name: name.trim(), sort_order: adminCategories.length + 1 });
+      if (error) { showToast("No se pudo crear la categoría."); return; }
+      await loadAdminProducts();
+      const added = adminCategories.find(c => c.name.toLowerCase() === name.trim().toLowerCase());
+      if (added) document.getElementById("product-category").value = added.id;
+    }
+
+    async function saveAdminProduct(event) {
+      event.preventDefault();
+      if (!sbClient) return;
+      const id = document.getElementById("product-id").value;
+      const product = {
+        name: document.getElementById("product-name").value.trim(),
+        category_id: document.getElementById("product-category").value,
+        price: Number(document.getElementById("product-price").value),
+        is_active: document.getElementById("product-active").checked,
+        is_available: document.getElementById("product-available").checked,
+        updated_at: new Date().toISOString()
+      };
+      if (!product.name || !product.category_id || !Number.isFinite(product.price) || product.price < 0) {
+        showToast("Revisa el nombre, categoría y precio."); return;
+      }
+      let result;
+      if (id) result = await sbClient.from("products").update(product).eq("id", id);
+      else result = await sbClient.from("products").insert({ ...product, id: "prod-" + crypto.randomUUID(), sort_order: adminProducts.length + 1 });
+      if (result.error) { console.error(result.error); showToast("No se pudo guardar el producto."); return; }
+      resetProductForm();
+      await loadAdminProducts();
+      showToast("Producto guardado correctamente.");
+    }
+
+    function subscribeOrdersRealtime() {
+      if (!sbClient || sbChannel) return;
+      sbChannel = sbClient.channel("yery-burger-orders-realtime")
+        .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, payload => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const incoming = normalizeOrderRow(payload.new);
+            const existed = orders.some(o => o.id === incoming?.id);
+            upsertOrderLocal(incoming);
+            if (payload.eventType === "INSERT" && !existed && incoming) { playChime(); showToast("Nueva orden en vivo: " + incoming.id); }
+          } else if (payload.eventType === "DELETE") {
+            const deletedId = payload.old?.id;
+            if (deletedId) { orders = orders.filter(o => o._db_id !== deletedId); saveLocalOrders(); renderAdmin(); renderKDS(); }
+          }
+        }).subscribe(status => {
+          if (status === "SUBSCRIBED") setConnectionStatus(true, "Supabase En Vivo");
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setConnectionStatus(false, "Local / Reintentando");
+        });
+    }
+
     async function initSupabase() {
       const cfg = getSbConfig();
       if (!window.supabase || !cfg.url || !cfg.anonKey) {
         setConnectionStatus(false, "Modo Local");
+        showAdminLogin("No se encontró la configuración de Supabase.");
         return;
       }
-
       try {
-        if (sbChannel) {
-          await sbClient.removeChannel(sbChannel);
-          sbChannel = null;
-        }
         sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+        const { data: sessionData } = await sbClient.auth.getSession();
+        const user = sessionData?.session?.user;
+        if (!user || !(await verifyAdminMembership(user.id))) {
+          if (user) await sbClient.auth.signOut();
+          showAdminLogin();
+          return;
+        }
+        showAdminDashboard();
         await syncOrders();
-
-        sbChannel = sbClient
-          .channel("yery-burger-orders-realtime")
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "orders" },
-            (payload) => {
-              if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-                const incoming = normalizeOrderRow(payload.new);
-                const existed = orders.some((o) => o.id === incoming?.id);
-                upsertOrderLocal(incoming);
-                if (payload.eventType === "INSERT" && !existed && incoming) {
-                  playChime();
-                  showToast(`Nueva orden en vivo: ${incoming.id}`);
-                }
-              } else if (payload.eventType === "DELETE") {
-                const deletedId = payload.old?.id;
-                if (deletedId) {
-                  orders = orders.filter((o) => o._db_id !== deletedId);
-                  saveLocalOrders(); renderAdmin(); renderKDS();
-                }
-              }
-            }
-          )
-          .subscribe((status) => {
-            if (status === "SUBSCRIBED") {
-              setConnectionStatus(true, "Supabase En Vivo");
-            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              setConnectionStatus(false, "Local / Reintentando");
-            }
-          });
+        await loadAdminProducts();
+        subscribeOrdersRealtime();
       } catch (err) {
-        setConnectionStatus(false, "Modo Local");
+        console.error("Error inicializando panel:", err);
+        showAdminLogin("No se pudo inicializar el panel.");
+        setConnectionStatus(false, "Error de conexión");
       }
     }
 
