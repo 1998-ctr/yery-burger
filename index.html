@@ -767,7 +767,7 @@
           Ingresa tu código de orden (ej. <strong>YB-101</strong>) para ver si está recibida, en preparación, lista o en camino.
         </p>
         <div style="display:flex; gap:8px; margin-top:10px;">
-          <input type="text" id="track-input" class="search-input" placeholder="Código ej. YB-101" style="min-width:0;" />
+          <input type="text" id="track-input" class="search-input" placeholder="Código privado de seguimiento" style="min-width:0;" />
           <button class="btn-primary" onclick="trackOrder()">Buscar</button>
         </div>
         <div class="tracker-box" id="tracker-result">
@@ -1215,8 +1215,10 @@
       e.preventDefault();
       if (!cart.length) { showToast("Agrega al menos un producto al pedido"); return; }
       const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const trackingToken = crypto.randomUUID();
       const newOrder = {
         id: generateOrderCode(),
+        tracking_token: trackingToken,
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
         delivery_type: document.getElementById("delivery-type").value,
@@ -1227,26 +1229,22 @@
         items: cart.map((i) => ({ id: i.id, name: i.name, price: i.price, qty: i.qty })),
         total, created_at: new Date().toISOString(), updated_at: new Date().toISOString()
       };
-      let orderToShow = newOrder;
-      if (sbClient) {
-        const { data, error } = await sbClient.from("orders")
-          .insert({ order_data: newOrder })
-          .select("id, created_at, order_data").single();
-        if (error) {
-          console.error("Error guardando pedido:", error);
-          showToast("No se pudo guardar el pedido en el servidor. Intenta nuevamente.");
-          return;
-        }
-        orderToShow = normalizeOrderRow(data);
-      } else {
-        showToast("Sin conexión con Supabase: pedido solo local");
+      if (!sbClient) {
+        showToast("No hay conexión segura con el servidor. Intenta nuevamente.");
+        return;
       }
-      upsertOrderLocal(orderToShow);
+      const { error } = await sbClient.from("orders").insert({ order_data: newOrder });
+      if (error) {
+        console.error("Error guardando pedido:", error);
+        showToast("No se pudo guardar el pedido en el servidor. Intenta nuevamente.");
+        return;
+      }
       cart = []; updateCartBadge(); renderCart(); toggleCart(false);
       document.getElementById("checkout-form").reset();
-      document.getElementById("track-input").value = orderToShow.id;
-      renderTracker(orderToShow); playChime();
-      showToast(`Orden ${orderToShow.id} guardada (${formatRD(total)})`);
+      document.getElementById("track-input").value = trackingToken;
+      renderTracker({ id: newOrder.id, status: newOrder.status, updated_at: newOrder.updated_at });
+      playChime();
+      showToast(`Orden ${newOrder.id} guardada (${formatRD(total)}). Conserva tu código de seguimiento.`);
     }
 
     function sendCartToWhatsApp() {
@@ -1357,28 +1355,33 @@
       return STATUS_FLOW.find((s) => s.key === statusKey)?.label || statusKey;
     }
 
-    function trackOrder() {
-      const code = (document.getElementById("track-input").value || "").trim().toUpperCase();
-      const found = orders.find((o) => o.id.toUpperCase() === code);
-      renderTracker(found || null, code);
+    async function trackOrder() {
+      const token = (document.getElementById("track-input").value || "").trim();
+      if (!token) { renderTracker(null); return; }
+      if (!sbClient) { renderTracker(null, "No hay conexión con el servidor."); return; }
+      const { data, error } = await sbClient.rpc("track_order_status", { p_tracking_token: token });
+      if (error || !Array.isArray(data) || !data.length) {
+        renderTracker(null, "No encontramos ese código. Verifica que esté completo.");
+        return;
+      }
+      renderTracker(data[0]);
     }
 
-    function renderTracker(order, searchedCode = "") {
+    function renderTracker(order, message = "") {
       const box = document.getElementById("tracker-result");
       if (!box) return;
       if (!order) {
-        box.innerHTML = searchedCode
-          ? `No se encontró ninguna orden con el código <strong>${searchedCode}</strong>.`
-          : `Sin búsqueda activa.`;
+        box.textContent = message || "Introduce el código privado que recibiste al hacer tu pedido.";
         return;
       }
+      const code = order.id || order.order_code || "Tu pedido";
       box.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; font-weight:800;">
-          <span>Orden ${order.id} — ${order.customer_name}</span>
+          <span>Orden ${code}</span>
           <span style="color:var(--brand-yellow);">${getStatusLabel(order.status)}</span>
         </div>
         <div style="color:var(--text-muted); font-size:0.78rem; margin-top:4px;">
-          ${order.delivery_type} • ${order.address} • Total: ${formatRD(order.total)}
+          Estado actualizado: ${order.updated_at ? new Date(order.updated_at).toLocaleString("es-DO") : "En proceso"}
         </div>`;
     }
 
@@ -1531,55 +1534,20 @@
 
     async function initSupabase() {
       const cfg = getSbConfig();
+      orders = [];
       if (!window.supabase || !cfg.url || !cfg.anonKey) {
         setConnectionStatus(false, "Modo Local");
         return;
       }
-
       try {
-        if (sbChannel) {
-          await sbClient.removeChannel(sbChannel);
-          sbChannel = null;
-        }
         sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
         await loadMenuItemsFromSupabase();
-        await syncOrders();
-
-        sbChannel = sbClient
-          .channel("yery-burger-orders-realtime")
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "orders" },
-            (payload) => {
-              if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-                const incoming = normalizeOrderRow(payload.new);
-                const existed = orders.some((o) => o.id === incoming?.id);
-                upsertOrderLocal(incoming);
-                if (payload.eventType === "INSERT" && !existed && incoming) {
-                  playChime();
-                  showToast(`Nueva orden en vivo: ${incoming.id}`);
-                }
-              } else if (payload.eventType === "DELETE") {
-                const deletedId = payload.old?.id;
-                if (deletedId) {
-                  orders = orders.filter((o) => o._db_id !== deletedId);
-                  saveLocalOrders(); renderAdmin(); renderKDS();
-                }
-              }
-            }
-          )
-          .subscribe((status) => {
-            if (status === "SUBSCRIBED") {
-              setConnectionStatus(true, "Supabase En Vivo");
-            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              setConnectionStatus(false, "Local / Reintentando");
-            }
-          });
+        setConnectionStatus(true, "Menú actualizado");
       } catch (err) {
-        setConnectionStatus(false, "Modo Local");
+        console.error("Error inicializando menú:", err);
+        setConnectionStatus(false, "Error de conexión");
       }
     }
-
 
     // Inicialización de la vista pública para clientes
     renderCategories();
