@@ -790,13 +790,14 @@
       <div class="brand-meta"><strong>San Cristóbal, RD</strong><span>Tel/WA: 809-527-4189 • @yeryburger</span></div>
     </a>
     <div class="top-actions">
+      <button class="btn-secondary" id="kds-logout" onclick="kdsLogout()" style="display:none;">Cerrar sesión</button>
       <button class="status-pill" onclick="openSupabaseModal()" title="Configurar conexión Supabase">
         <span class="dot" id="conn-dot"></span><span id="conn-label">Conectando...</span>
       </button>
     </div>
   </header>
   <!-- VISTA COCINA KDS -->
-  <section id="view-kds" class="view-section active">
+  <section id="view-kds" class="view-section active" style="display:none;">
     <div class="container">
       <div class="section-header">
         <div>
@@ -1470,56 +1471,117 @@
       }
     }
 
+    function showKdsLogin(message = "") {
+      document.getElementById("view-kds").style.display = "none";
+      const logout = document.getElementById("kds-logout");
+      if (logout) logout.style.display = "none";
+      let gate = document.getElementById("kds-auth-gate");
+      if (!gate) {
+        gate = document.createElement("div");
+        gate.id = "kds-auth-gate";
+        gate.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(20,12,8,.94);";
+        gate.innerHTML = `
+          <form id="kds-login-form" style="width:min(420px,100%);background:#fff8ed;color:#2b211b;padding:28px;border-radius:18px;box-shadow:0 20px 60px #0008;">
+            <h2 style="margin:0 0 8px;color:#9e241b;">Acceso a cocina</h2>
+            <p style="margin:0 0 18px;">Inicia sesión con una cuenta autorizada de Yery Burger.</p>
+            <label style="display:block;font-weight:700;margin-bottom:6px;">Correo</label>
+            <input id="kds-email" type="email" autocomplete="username" required style="width:100%;padding:12px;border:1px solid #d8c6ae;border-radius:9px;margin-bottom:12px;">
+            <label style="display:block;font-weight:700;margin-bottom:6px;">Contraseña</label>
+            <input id="kds-password" type="password" autocomplete="current-password" required style="width:100%;padding:12px;border:1px solid #d8c6ae;border-radius:9px;margin-bottom:14px;">
+            <button type="submit" style="width:100%;padding:13px;border:0;border-radius:9px;background:#b52b20;color:white;font-weight:800;">Entrar a cocina</button>
+            <p id="kds-login-message" role="status" style="min-height:22px;margin:12px 0 0;color:#8b2119;font-size:.9rem;"></p>
+          </form>`;
+        document.body.appendChild(gate);
+        document.getElementById("kds-login-form").addEventListener("submit", kdsLogin);
+      }
+      document.getElementById("kds-login-message").textContent = message;
+      gate.style.display = "grid";
+    }
+
+    async function verifyKdsAdmin(userId) {
+      const { data, error } = await sbClient.from("admin_users")
+        .select("user_id").eq("user_id", userId).maybeSingle();
+      return !error && !!data;
+    }
+
+    async function startKdsSession(user) {
+      if (!user || !(await verifyKdsAdmin(user.id))) {
+        if (user) await sbClient.auth.signOut();
+        orders = [];
+        showKdsLogin("Esta cuenta no está autorizada para acceder a cocina.");
+        return;
+      }
+      document.getElementById("kds-auth-gate")?.remove();
+      document.getElementById("view-kds").style.display = "";
+      document.getElementById("kds-logout").style.display = "";
+      await syncOrders();
+      if (sbChannel) await sbClient.removeChannel(sbChannel);
+      sbChannel = sbClient
+        .channel("yery-burger-kds-orders")
+        .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const incoming = normalizeOrderRow(payload.new);
+            const existed = orders.some((o) => o.id === incoming?.id);
+            upsertOrderLocal(incoming);
+            if (payload.eventType === "INSERT" && !existed && incoming) {
+              playChime();
+              showToast(`Nueva orden: ${incoming.id}`);
+            }
+          } else if (payload.eventType === "DELETE") {
+            orders = orders.filter((o) => o._db_id !== payload.old?.id);
+            saveLocalOrders(); renderKDS();
+          }
+        })
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") setConnectionStatus(true, "Cocina conectada");
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setConnectionStatus(false, "Reconectando");
+        });
+    }
+
+    async function kdsLogin(event) {
+      event.preventDefault();
+      const message = document.getElementById("kds-login-message");
+      message.textContent = "Verificando acceso…";
+      const email = document.getElementById("kds-email").value.trim();
+      const password = document.getElementById("kds-password").value;
+      const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+      if (error || !data.user) {
+        message.textContent = "No se pudo iniciar sesión. Verifica tus credenciales.";
+        return;
+      }
+      await startKdsSession(data.user);
+    }
+
+    async function kdsLogout() {
+      if (sbChannel) { await sbClient.removeChannel(sbChannel); sbChannel = null; }
+      if (sbClient) await sbClient.auth.signOut();
+      orders = [];
+      saveLocalOrders();
+      renderKDS();
+      showKdsLogin("Sesión cerrada.");
+    }
+
     async function initSupabase() {
       const cfg = getSbConfig();
       if (!window.supabase || !cfg.url || !cfg.anonKey) {
-        setConnectionStatus(false, "Modo Local");
+        setConnectionStatus(false, "Sin conexión");
+        showKdsLogin("No se encontró la configuración de Supabase.");
         return;
       }
-
       try {
-        if (sbChannel) {
-          await sbClient.removeChannel(sbChannel);
-          sbChannel = null;
-        }
         sbClient = window.supabase.createClient(cfg.url, cfg.anonKey);
-        await syncOrders();
-
-        sbChannel = sbClient
-          .channel("yery-burger-orders-realtime")
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "public", table: "orders" },
-            (payload) => {
-              if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-                const incoming = normalizeOrderRow(payload.new);
-                const existed = orders.some((o) => o.id === incoming?.id);
-                upsertOrderLocal(incoming);
-                if (payload.eventType === "INSERT" && !existed && incoming) {
-                  playChime();
-                  showToast(`Nueva orden en vivo: ${incoming.id}`);
-                }
-              } else if (payload.eventType === "DELETE") {
-                const deletedId = payload.old?.id;
-                if (deletedId) {
-                  orders = orders.filter((o) => o._db_id !== deletedId);
-                  saveLocalOrders(); renderAdmin(); renderKDS();
-                }
-              }
-            }
-          )
-          .subscribe((status) => {
-            if (status === "SUBSCRIBED") {
-              setConnectionStatus(true, "Supabase En Vivo");
-            } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-              setConnectionStatus(false, "Local / Reintentando");
-            }
-          });
+        const { data } = await sbClient.auth.getSession();
+        const user = data?.session?.user;
+        if (!user) {
+          showKdsLogin();
+          return;
+        }
+        await startKdsSession(user);
       } catch (err) {
-        setConnectionStatus(false, "Modo Local");
+        console.error("Error inicializando cocina:", err);
+        showKdsLogin("No se pudo conectar. Intenta nuevamente.");
       }
     }
-
 
     // Inicialización de la pantalla de cocina
     renderKDS();
