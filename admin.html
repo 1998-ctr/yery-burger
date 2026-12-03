@@ -941,6 +941,42 @@
           <div id="product-recipe-list">Selecciona un producto para ver su receta.</div>
         </div>
         <div class="cash-close-card"><h3>Movimientos recientes</h3><div id="inventory-movements-list">Sin movimientos registrados.</div></div>
+        <h2 style="margin-top:24px">Proveedores y compras</h2>
+        <div class="inventory-panels">
+          <form class="cash-close-card" onsubmit="addInventorySupplier(event)">
+            <h3>Registrar proveedor</h3>
+            <div class="inventory-form-grid">
+              <label>Nombre comercial<input id="supplier-name" maxlength="120" required placeholder="Ej. Distribuidora Pérez"></label>
+              <label>Contacto<input id="supplier-contact" maxlength="120" placeholder="Nombre del vendedor"></label>
+              <label>Teléfono<input id="supplier-phone" maxlength="40" placeholder="809-000-0000"></label>
+              <label>Correo<input id="supplier-email" type="email" maxlength="160" placeholder="ventas@proveedor.com"></label>
+              <label>Dirección<input id="supplier-address" maxlength="220"></label>
+              <label>Notas<input id="supplier-notes" maxlength="300"></label>
+            </div>
+            <button class="btn-primary" type="submit">Guardar proveedor</button>
+          </form>
+          <div class="cash-close-card"><h3>Proveedores registrados</h3><div id="inventory-suppliers-list">Cargando proveedores…</div></div>
+        </div>
+        <div class="cash-close-card">
+          <h3>Crear compra / recepción de mercancía</h3>
+          <p class="report-note">Primero crea una compra en borrador. Luego agrega los ingredientes y cantidades recibidas. Al marcarla como recibida, el sistema aumenta el inventario automáticamente.</p>
+          <form class="inventory-form-grid" onsubmit="createInventoryPurchase(event)">
+            <label>Proveedor<select id="purchase-supplier" required></select></label>
+            <label>Factura / referencia<input id="purchase-invoice" maxlength="80" placeholder="Ej. FAC-001"></label>
+            <label>Fecha de compra<input id="purchase-date" type="date" required></label>
+            <label>Notas<input id="purchase-notes" maxlength="250"></label>
+            <button class="btn-primary" type="submit">Crear compra</button>
+          </form>
+          <div id="inventory-purchase-list" style="margin-top:14px">Cargando compras…</div>
+          <div class="inventory-form-grid" style="margin-top:16px">
+            <label>Compra en borrador<select id="purchase-item-order"></select></label>
+            <label>Ingrediente<select id="purchase-item-ingredient"></select></label>
+            <label>Cantidad recibida<input id="purchase-item-quantity" type="number" min="0.001" step="0.001" required placeholder="Ej. 10"></label>
+            <label>Costo por unidad (RD$)<input id="purchase-item-cost" type="number" min="0" step="0.0001" value="0"></label>
+            <button class="btn-secondary" type="button" onclick="addInventoryPurchaseItem()">Agregar artículo</button>
+          </div>
+          <div id="purchase-items-preview" class="report-note">Selecciona una compra para consultar sus artículos.</div>
+        </div>
       </section>
       <section id="admin-reports-area" class="admin-hidden">
         <div class="report-toolbar">
@@ -1951,6 +1987,7 @@
       inventoryIngredients=ingredientsResult.data||[];
       renderInventoryIngredients(); renderInventorySelectors(); renderInventoryMovements(movementsResult.data||[]);
       await loadProductRecipeList();
+      await loadSuppliersAndPurchases();
     }
     function renderInventorySelectors() {
       const opts='<option value="">Selecciona ingrediente…</option>'+inventoryIngredients.map(i=>'<option value="'+i.id+'">'+escapeAdminHtml(i.name)+' ('+i.unit+')</option>').join("");
@@ -2016,6 +2053,77 @@
       const {error}=await sbClient.from("product_recipes").delete().eq("product_id",productId).eq("ingredient_id",ingredientId);
       if(error){showToast("No se pudo quitar el ingrediente.");console.error(error);return;}
       await loadProductRecipeList();showToast("Ingrediente quitado de la receta.");
+    }
+
+    let inventorySuppliers = [];
+    let inventoryPurchases = [];
+    async function loadSuppliersAndPurchases() {
+      const [suppliersResult,purchasesResult]=await Promise.all([
+        sbClient.from("suppliers").select("*").eq("is_active",true).order("name"),
+        sbClient.from("purchase_orders").select("id,supplier_id,supplier_name,invoice_number,status,purchase_date,subtotal,created_at,received_at").order("created_at",{ascending:false}).limit(40)
+      ]);
+      if(suppliersResult.error||purchasesResult.error){console.error("Error cargando proveedores/compras:",suppliersResult.error||purchasesResult.error);showToast("No se pudieron cargar proveedores y compras.");return;}
+      inventorySuppliers=suppliersResult.data||[];inventoryPurchases=purchasesResult.data||[];
+      const supplierSelect=document.getElementById("purchase-supplier");
+      supplierSelect.innerHTML='<option value="">Selecciona proveedor…</option>'+inventorySuppliers.map(x=>'<option value="'+x.id+'">'+escapeAdminHtml(x.name)+'</option>').join("");
+      const draftSelect=document.getElementById("purchase-item-order");
+      const drafts=inventoryPurchases.filter(x=>x.status==="draft");
+      draftSelect.innerHTML='<option value="">Selecciona compra…</option>'+drafts.map(x=>'<option value="'+x.id+'">'+escapeAdminHtml(x.supplier_name)+' · '+escapeAdminHtml(x.invoice_number||x.id.slice(0,8))+'</option>').join("");
+      const ingredientSelect=document.getElementById("purchase-item-ingredient");
+      ingredientSelect.innerHTML='<option value="">Selecciona ingrediente…</option>'+inventoryIngredients.map(x=>'<option value="'+x.id+'">'+escapeAdminHtml(x.name)+' ('+escapeAdminHtml(x.unit)+')</option>').join("");
+      document.getElementById("inventory-suppliers-list").innerHTML=inventorySuppliers.length?'<table class="inventory-table"><thead><tr><th>Proveedor</th><th>Contacto</th><th>Teléfono</th></tr></thead><tbody>'+inventorySuppliers.map(x=>'<tr><td>'+escapeAdminHtml(x.name)+'</td><td>'+escapeAdminHtml(x.contact_name||"—")+'</td><td>'+escapeAdminHtml(x.phone||"—")+'</td></tr>').join("")+'</tbody></table>':"No hay proveedores registrados.";
+      renderInventoryPurchases();
+      await loadPurchaseItemsPreview();
+    }
+    function renderInventoryPurchases() {
+      const target=document.getElementById("inventory-purchase-list");
+      if(!inventoryPurchases.length){target.textContent="Todavía no hay compras registradas.";return;}
+      target.innerHTML='<table class="inventory-table"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Estado</th><th>Total</th><th></th></tr></thead><tbody>'+inventoryPurchases.map(p=>'<tr><td>'+new Date(p.purchase_date+"T12:00:00").toLocaleDateString("es-DO")+'</td><td>'+escapeAdminHtml(p.supplier_name)+'</td><td>'+escapeAdminHtml(p.invoice_number||"—")+'</td><td>'+({draft:"Borrador",received:"Recibida",cancelled:"Cancelada"}[p.status]||p.status)+'</td><td>'+formatRD(p.subtotal)+'</td><td>'+(p.status==="draft"?'<button class="mini-btn primary" type="button" onclick="receiveInventoryPurchase(\''+p.id+'\')">Marcar recibida</button>':'—')+'</td></tr>').join("")+'</tbody></table>';
+    }
+    async function addInventorySupplier(event) {
+      event.preventDefault();
+      const name=document.getElementById("supplier-name").value.trim();
+      if(!name){showToast("Indica el nombre del proveedor.");return;}
+      const payload={name,contact_name:document.getElementById("supplier-contact").value.trim()||null,phone:document.getElementById("supplier-phone").value.trim()||null,email:document.getElementById("supplier-email").value.trim()||null,address:document.getElementById("supplier-address").value.trim()||null,notes:document.getElementById("supplier-notes").value.trim()||null};
+      const {error}=await sbClient.from("suppliers").insert(payload);
+      if(error){console.error(error);showToast(error.code==="23505"?"Ya existe un proveedor con ese nombre.":"No se pudo guardar el proveedor.");return;}
+      event.target.reset();await loadSuppliersAndPurchases();showToast("Proveedor guardado.");
+    }
+    async function createInventoryPurchase(event) {
+      event.preventDefault();
+      const supplier=inventorySuppliers.find(x=>x.id===document.getElementById("purchase-supplier").value);
+      if(!supplier){showToast("Selecciona un proveedor.");return;}
+      const {data:userData}=await sbClient.auth.getUser();
+      const payload={supplier_id:supplier.id,supplier_name:supplier.name,invoice_number:document.getElementById("purchase-invoice").value.trim()||null,purchase_date:document.getElementById("purchase-date").value,notes:document.getElementById("purchase-notes").value.trim()||null,created_by:userData.user?.id||null};
+      const {data,error}=await sbClient.from("purchase_orders").insert(payload).select("id").single();
+      if(error){console.error(error);showToast("No se pudo crear la compra.");return;}
+      document.getElementById("purchase-invoice").value="";document.getElementById("purchase-notes").value="";
+      await loadSuppliersAndPurchases();document.getElementById("purchase-item-order").value=data.id;await loadPurchaseItemsPreview();showToast("Compra creada en borrador. Agrega sus artículos.");
+    }
+    async function addInventoryPurchaseItem() {
+      const purchaseId=document.getElementById("purchase-item-order").value,ingredientId=document.getElementById("purchase-item-ingredient").value,quantity=Number(document.getElementById("purchase-item-quantity").value),cost=Number(document.getElementById("purchase-item-cost").value||0);
+      if(!purchaseId||!ingredientId||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(cost)||cost<0){showToast("Completa compra, ingrediente, cantidad y costo.");return;}
+      const {error}=await sbClient.from("purchase_order_items").upsert({purchase_id:purchaseId,ingredient_id:ingredientId,quantity,unit_cost:cost},{onConflict:"purchase_id,ingredient_id"});
+      if(error){console.error(error);showToast("No se pudo agregar el artículo a la compra.");return;}
+      document.getElementById("purchase-item-quantity").value="";await loadPurchaseItemsPreview();await loadSuppliersAndPurchases();showToast("Artículo agregado a la compra.");
+    }
+    async function loadPurchaseItemsPreview() {
+      const target=document.getElementById("purchase-items-preview"),purchaseId=document.getElementById("purchase-item-order").value;
+      if(!purchaseId){target.textContent="Selecciona una compra en borrador para consultar sus artículos.";return;}
+      const {data,error}=await sbClient.from("purchase_order_items").select("id,quantity,unit_cost,line_total,inventory_ingredients(name,unit)").eq("purchase_id",purchaseId).order("created_at");
+      if(error){console.error(error);target.textContent="No se pudieron cargar los artículos.";return;}
+      target.innerHTML=data.length?'<table class="inventory-table"><thead><tr><th>Ingrediente</th><th>Cantidad</th><th>Costo unitario</th><th>Total</th></tr></thead><tbody>'+data.map(x=>'<tr><td>'+escapeAdminHtml(x.inventory_ingredients?.name||"Ingrediente")+'</td><td>'+Number(x.quantity).toLocaleString("es-DO")+' '+escapeAdminHtml(x.inventory_ingredients?.unit||"")+'</td><td>'+formatRD(x.unit_cost)+'</td><td>'+formatRD(x.line_total)+'</td></tr>').join("")+'</tbody></table>':'No hay artículos en esta compra todavía.';
+      const subtotal=data.reduce((sum,x)=>sum+Number(x.line_total||0),0);
+      const {error:updateError}=await sbClient.from("purchase_orders").update({subtotal}).eq("id",purchaseId).eq("status","draft");
+      if(updateError)console.error("No se pudo actualizar el total de compra:",updateError);
+    }
+    async function receiveInventoryPurchase(purchaseId) {
+      const purchase=inventoryPurchases.find(x=>x.id===purchaseId);
+      if(!purchase||purchase.status!=="draft")return;
+      if(!confirm("¿Confirmas que recibiste toda esta mercancía? El inventario aumentará y no se podrá recibir dos veces."))return;
+      const {data,error}=await sbClient.rpc("receive_purchase",{p_purchase_id:purchaseId});
+      if(error){console.error(error);showToast(error.message||"No se pudo recibir la compra.");return;}
+      await loadInventoryData();showToast("Compra recibida. Se actualizaron "+(data?.items_received||0)+" ingredientes.");
     }
 
     async function loadAdminProducts() {
