@@ -967,16 +967,14 @@
     }
 
     function loadLocalOrders() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        return [];
-      }
+      // Orders include customer contact details. Never restore them from browser storage.
+      try { localStorage.removeItem(LOCAL_ORDERS_KEY); } catch (e) {}
+      return [];
     }
 
     function saveLocalOrders() {
-      localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+      // Keep order data in memory only; Supabase remains the persistent source of truth.
+      try { localStorage.removeItem(LOCAL_ORDERS_KEY); } catch (e) {}
     }
 
     function formatRD(amount) {
