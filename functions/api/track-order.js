@@ -35,7 +35,7 @@ async function handlePost({ request, env }) {
     return json({ error: "No se pudo interpretar la solicitud." }, 400);
   }
 
-  const token = typeof body?.trackingToken === "string" ? body.trackingToken.trim() : "";
+  const token = typeof body?.trackingToken === "string" ? body.trackingToken.trim().toLowerCase() : "";
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuidPattern.test(token)) return json([], 200);
 
