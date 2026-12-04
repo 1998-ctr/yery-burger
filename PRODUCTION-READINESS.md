@@ -24,10 +24,11 @@ GitHub Pages no es el destino adecuado para una tienda que recibe pedidos: los t
 
 - index.html conserva la clave pública/anon de Supabase. Es una clave de cliente, no un secreto; la seguridad depende de RLS y de las funciones autorizadas.
 - La clave service_role nunca se coloca en el navegador.
-- El endpoint de pedidos valida Turnstile del lado servidor y valida el origen.\n- El endpoint de seguimiento valida el UUID privado y solo devuelve código de orden, estado y actualización; no expone nombre, teléfono, dirección ni artículos.
+- El endpoint de pedidos valida Turnstile del lado servidor y valida el origen.
+- El endpoint de seguimiento valida el UUID privado y solo devuelve código de orden, estado y actualización; no expone nombre, teléfono, dirección ni artículos.
 - Los RPC create_customer_order y track_order_status deben quedar restringidos a service_role; la web los consume únicamente mediante las Pages Functions.
 - Los headers de seguridad están en _headers. La CSP mantiene unsafe-inline porque las páginas actuales tienen JavaScript y estilos inline; una segunda etapa debe extraer los scripts para poder endurecer más la CSP.
-- Configura una regla de rate limiting en Cloudflare para POST /api/create-order (punto de partida: 10 solicitudes/minuto por IP; ajustar con el patrón real del restaurante). Turnstile no sustituye el rate limiting.
+- Configura una regla de rate limiting en Cloudflare para POST /api/create-order y POST /api/track-order (punto de partida: 10 solicitudes/minuto por IP; ajustar con el patrón real del restaurante). Turnstile no sustituye el rate limiting.
 
 ## Lista de validación antes de producción
 
@@ -39,7 +40,8 @@ GitHub Pages no es el destino adecuado para una tienda que recibe pedidos: los t
 
 ### Meta y pedidos
 - [ ] Turnstile site key real configurada en el frontend.
-- [ ] Turnstile secret y Supabase service-role key configurados como secrets de Cloudflare.\n- [ ] Auth > Security and Protection: activar leaked password protection en Supabase.
+- [ ] Turnstile secret y Supabase service-role key configurados como secrets de Cloudflare.
+- [ ] Auth > Security and Protection: activar leaked password protection en Supabase.
 - [ ] Migración protegida aplicada después de probar la Function.
 - [ ] Pruebas de pedidos Delivery, Pick-up y En local.
 - [ ] Prueba de doble clic / reintento y de pedidos duplicados.
