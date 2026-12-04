@@ -113,6 +113,6 @@ async function handlePost({ request, env }) {
 }
 
 export async function onRequest(context) {
-  if (context.request.method === "POST") return onRequestPost(context);
+  if (context.request.method === "POST") return handlePost(context);
   return json({ error: "Método no permitido." }, 405);
 }
