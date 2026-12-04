@@ -19,7 +19,7 @@ const json = (body, status = 200) =>
     },
   });
 
-export async function onRequestPost({ request, env }) {
+async function handlePost({ request, env }) {
   const origin = request.headers.get("Origin");
   const requestOrigin = new URL(request.url).origin;
 
