@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
   <style>
     :root {
       --bg-main: #0c0c0e;
@@ -853,6 +854,11 @@
             <option value="Tarjeta">Tarjeta</option>
           </select>
         </div>
+        <div class="form-group">
+          <label>Verificación de seguridad *</label>
+          <div class="cf-turnstile" data-sitekey="REPLACE_WITH_TURNSTILE_SITE_KEY" data-theme="dark"></div>
+          <small style="font-size:0.74rem;color:var(--text-muted);">Completa la verificación para enviar tu pedido.</small>
+        </div>
         <p style="font-size:0.74rem;color:var(--text-muted);">
           La selección del método de pago indica cómo deseas pagar. Esta página no realiza cobros en línea; el negocio confirmará el pago contigo.
         </p>
@@ -1274,13 +1280,24 @@
         "El pago no se procesa en línea. ¿Deseas enviar el pedido a cocina?"
       ].filter(Boolean).join("\\n");
       if (!window.confirm(review)) return;
+      const captchaToken = window.turnstile?.getResponse();
+      if (!captchaToken) {
+        showToast("Completa la verificación de seguridad antes de enviar el pedido.");
+        return;
+      }
       const submitButton = document.querySelector('#checkout-form button[type="submit"]');
       if (submitButton) submitButton.disabled = true;
       try {
-        const { data, error } = await sbClient.rpc("create_customer_order", { p_order: orderRequest });
-        if (error || !data?.order_data || !data?.id) {
-          console.error("Error guardando pedido:", error);
-          showToast(error?.message || "No se pudo validar y guardar el pedido. Intenta nuevamente.");
+        const response = await fetch("/api/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order: orderRequest, turnstileToken: captchaToken })
+        });
+        const result = await response.json().catch(() => ({}));
+        const data = result.data || result;
+        if (!response.ok || !data?.order_data || !data?.id) {
+          showToast(result.error || "No se pudo validar y guardar el pedido. Intenta nuevamente.");
+          window.turnstile?.reset();
           return;
         }
         const savedOrder = { ...data.order_data, _db_id: data.id, created_at: data.created_at };
@@ -1290,9 +1307,11 @@
         renderTracker({ id: savedOrder.id, status: savedOrder.status, updated_at: savedOrder.updated_at });
         playChime();
         showToast(`Orden ${savedOrder.id} guardada (${formatRD(savedOrder.total)}). Conserva tu código de seguimiento.`);
+        window.turnstile?.reset();
       } catch (err) {
         console.error("Error inesperado al crear pedido:", err);
         showToast("No se pudo enviar el pedido. Intenta nuevamente.");
+        window.turnstile?.reset();
       } finally {
         if (submitButton) submitButton.disabled = false;
       }
