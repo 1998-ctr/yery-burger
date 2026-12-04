@@ -786,9 +786,9 @@
     </a>
     <div class="top-actions">
       <button class="btn-secondary" id="kds-logout" onclick="kdsLogout()" style="display:none;">Cerrar sesión</button>
-      <button class="status-pill" onclick="openSupabaseModal()" title="Configurar conexión Supabase">
+      <div class="status-pill" role="status" aria-live="polite" title="Estado de la conexión">
         <span class="dot" id="conn-dot"></span><span id="conn-label">Conectando...</span>
-      </button>
+      </div>
     </div>
   </header>
   <!-- VISTA COCINA KDS -->
