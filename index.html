@@ -1278,7 +1278,7 @@
         `Pago seleccionado: ${orderRequest.payment_method}`,
         "",
         "El pago no se procesa en línea. ¿Deseas enviar el pedido a cocina?"
-      ].filter(Boolean).join("\\n");
+      ].filter(Boolean).join("\n");
       if (!window.confirm(review)) return;
       const captchaToken = window.turnstile?.getResponse();
       if (!captchaToken) {
