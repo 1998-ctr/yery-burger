@@ -1402,13 +1402,26 @@
     async function trackOrder() {
       const token = (document.getElementById("track-input").value || "").trim();
       if (!token) { renderTracker(null); return; }
-      if (!sbClient) { renderTracker(null, "No hay conexión con el servidor."); return; }
-      const { data, error } = await sbClient.rpc("track_order_status", { p_tracking_token: token });
-      if (error || !Array.isArray(data) || !data.length) {
-        renderTracker(null, "No encontramos ese código. Verifica que esté completo.");
+      if (!/^[0-9a-fA-F-]{36}$/.test(token)) {
+        renderTracker(null, "El código de seguimiento no tiene un formato válido.");
         return;
       }
-      renderTracker(data[0]);
+      try {
+        const response = await fetch("/api/track-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trackingToken: token })
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data) || !data.length) {
+          renderTracker(null, "No encontramos ese código. Verifica que esté completo.");
+          return;
+        }
+        renderTracker(data[0]);
+      } catch (error) {
+        console.error("Error consultando seguimiento:", error);
+        renderTracker(null, "No se pudo consultar el estado. Intenta nuevamente.");
+      }
     }
 
     function renderTracker(order, message = "") {
@@ -1602,7 +1615,7 @@
     initSupabase();
     setInterval(() => {
       const token = (document.getElementById("track-input")?.value || "").trim();
-      if (sbClient && token.length === 36) trackOrder();
+      if (token.length === 36) trackOrder();
     }, 15000);
   </script>
 </body>
