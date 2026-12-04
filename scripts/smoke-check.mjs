@@ -30,6 +30,8 @@ assert.match(customer, /address\.required = required/);
 assert.match(customer, /id="clear-cart-btn"/);
 assert.doesNotMatch(customer, /create_customer_order|track_order_status/);
 assert.doesNotMatch(customer + admin + kds, /SUPABASE_SERVICE_ROLE_KEY|service_role/);
+assert.doesNotMatch(customer + admin + kds, /setItem\\(LOCAL_ORDERS_KEY/);
+assert.match(customer + admin + kds, /removeItem\\(LOCAL_ORDERS_KEY/);
 
 assert.doesNotMatch(admin, /value="franyellbrito@gmail\.com"/);
 assert.match(admin, /product-description/);
