@@ -5,7 +5,7 @@
 CREATE OR REPLACE FUNCTION public.create_customer_order(p_order jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path TO ''
 AS $function$
 DECLARE
@@ -132,9 +132,42 @@ BEGIN
 END;
 $function$;
 
--- The browser uses the public key only for public menu reads and private-token
--- tracking. Order creation must come through the server-side Turnstile proxy.
+-- The tracking RPC returns only a narrow, private-token-gated status payload.
+-- It is invoked only by the server-side Pages Function, not by public clients.
+CREATE OR REPLACE FUNCTION public.track_order_status(p_tracking_token text)
+RETURNS TABLE(order_code text, status text, updated_at text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path TO ''
+AS $function$
+  SELECT
+    o.order_data ->> 'id',
+    o.order_data ->> 'status',
+    o.order_data ->> 'updated_at'
+  FROM public.orders o
+  WHERE p_tracking_token IS NOT NULL
+    AND length(p_tracking_token) = 36
+    AND o.order_data ->> 'tracking_token' = p_tracking_token
+  LIMIT 1;
+$function$;
+
+-- Supporting indexes for purchase workflows and foreign-key lookups.
+CREATE INDEX IF NOT EXISTS purchase_order_items_ingredient_id_idx
+  ON public.purchase_order_items(ingredient_id);
+CREATE INDEX IF NOT EXISTS purchase_orders_created_by_idx
+  ON public.purchase_orders(created_by);
+CREATE INDEX IF NOT EXISTS purchase_orders_supplier_id_idx
+  ON public.purchase_orders(supplier_id);
+
+-- Both RPCs are callable only by the Cloudflare server endpoints using the
+-- private Supabase service-role key. Never expose that key to the browser.
 REVOKE EXECUTE ON FUNCTION public.create_customer_order(jsonb)
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_customer_order(jsonb)
+  TO service_role;
+
+REVOKE EXECUTE ON FUNCTION public.track_order_status(text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.track_order_status(text)
   TO service_role;
