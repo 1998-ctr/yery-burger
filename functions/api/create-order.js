@@ -54,7 +54,7 @@ async function handlePost({ request, env }) {
   const turnstileToken = body?.turnstileToken;
   if (!order || typeof order !== "object" || Array.isArray(order) ||
       typeof turnstileToken !== "string" || turnstileToken.length < 10 ||
-      turnstileToken.length > 4096) {
+      turnstileToken.length > 2048) {
     return json({ error: "Faltan datos para validar el pedido." }, 400);
   }
 
