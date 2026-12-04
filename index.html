@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
   <style>
     :root {
       --bg-main: #0c0c0e;
@@ -762,16 +763,14 @@
       </div>
 
       <div class="hero-card">
-        <h3>Rastrea tu Orden en Vivo</h3>
-        <p style="font-size: 0.84rem; color: var(--text-muted);">
-          Ingresa el código privado de seguimiento que recibiste al enviar tu pedido para consultar su estado.
+        <h3>Tu próximo antojo está aquí</h3>
+        <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:14px;">
+          Elige tus favoritos, personaliza tu pedido y envíalo directamente al equipo de Yery Burger.
         </p>
-        <div style="display:flex; gap:8px; margin-top:10px;">
-          <input type="text" id="track-input" class="search-input" placeholder="Código privado de seguimiento" style="min-width:0;" />
-          <button class="btn-primary" onclick="trackOrder()">Buscar</button>
-        </div>
-        <div class="tracker-box" id="tracker-result">
-          Sin búsqueda activa. Crea un pedido en el carrito o busca un código existente.
+        <div style="display:grid;gap:10px;font-size:0.88rem;">
+          <div>🍔 <strong>1.</strong> Explora el menú y agrega tus productos.</div>
+          <div>🧾 <strong>2.</strong> Revisa los detalles antes de confirmar.</div>
+          <div>🛵 <strong>3.</strong> Sigue el estado con tu código privado.</div>
         </div>
       </div>
     </div>
@@ -790,13 +789,32 @@
     </div>
   </main>
 
+  <!-- SEGUIMIENTO: visible después del menú para no interrumpir la primera compra -->
+  <section class="container" id="tracking-section" style="padding:8px 20px 30px;">
+    <div class="hero-card">
+      <h3>Rastrea tu Orden en Vivo</h3>
+      <p style="font-size:0.84rem;color:var(--text-muted);">
+        Después de realizar tu pedido, introduce el código privado que recibiste para consultar su estado.
+      </p>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <input type="text" id="track-input" class="search-input" placeholder="Código privado de seguimiento" aria-label="Código privado de seguimiento" style="min-width:0;flex:1;" />
+        <button type="button" class="btn-primary" onclick="trackOrder()">Buscar</button>
+      </div>
+      <div class="tracker-box" id="tracker-result" role="status" aria-live="polite">
+        Aún no has consultado un pedido. Conserva el código que aparece al confirmar tu compra.
+      </div>
+    </div>
+  </section>
 
   <!-- CARRITO / CHECKOUT DRAWER -->
   <aside class="drawer-backdrop" id="cart-drawer" onclick="if(event.target===this) toggleCart(false)">
     <div class="drawer">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="font-size:1.8rem; color:var(--brand-yellow);">Tu Pedido — Yery Burger</h3>
-        <button class="mini-btn" onclick="toggleCart(false)">✕ Cerrar</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h3 style="font-size:1.8rem;color:var(--brand-yellow);">Tu Pedido — Yery Burger</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="mini-btn" id="clear-cart-btn" type="button" onclick="clearCart()" hidden>Vaciar</button>
+          <button class="mini-btn" type="button" onclick="toggleCart(false)">✕ Cerrar</button>
+        </div>
       </div>
 
       <div id="cart-items" style="display:flex; flex-direction:column; gap:8px;"></div>
@@ -817,15 +835,16 @@
         </div>
         <div class="form-group">
           <label for="delivery-type">Modalidad</label>
-          <select id="delivery-type">
+          <select id="delivery-type" onchange="updateAddressRequirement()">
             <option value="Delivery">Delivery en San Cristóbal</option>
             <option value="Pick-up">Pasar a recoger (Pick-up)</option>
             <option value="En local">Consumir en el local</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="cust-address">Dirección o sector *</label>
-          <input type="text" id="cust-address" required placeholder="Ej. Madre Vieja Norte, Calle Duarte #12" />
+          <label for="cust-address" id="cust-address-label">Dirección o sector *</label>
+          <input type="text" id="cust-address" required minlength="5" maxlength="250" autocomplete="street-address" placeholder="Ej. Madre Vieja Norte, Calle Duarte #12" aria-describedby="address-help" />
+          <small id="address-help" style="color:var(--text-muted);font-size:0.74rem;">Necesitamos tu dirección para coordinar el delivery.</small>
         </div>
         <div class="form-group">
           <label for="pay-method">Método de pago</label>
@@ -835,6 +854,14 @@
             <option value="Tarjeta">Tarjeta</option>
           </select>
         </div>
+        <div class="form-group">
+          <label>Verificación de seguridad *</label>
+          <div class="cf-turnstile" data-sitekey="REPLACE_WITH_TURNSTILE_SITE_KEY" data-theme="dark"></div>
+          <small style="font-size:0.74rem;color:var(--text-muted);">Completa la verificación para enviar tu pedido.</small>
+        </div>
+        <p style="font-size:0.74rem;color:var(--text-muted);">
+          La selección del método de pago indica cómo deseas pagar. Esta página no realiza cobros en línea; el negocio confirmará el pago contigo.
+        </p>
         <div class="form-group">
           <label for="cust-notes">Notas ("A tu gusto")</label>
           <textarea id="cust-notes" rows="2" placeholder="Sin cebolla, extra salsa, bien cocido..."></textarea>
@@ -1006,16 +1033,14 @@
     }
 
     function loadLocalOrders() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(LOCAL_ORDERS_KEY) || "[]");
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        return [];
-      }
+      // Orders include customer contact details. Never restore them from browser storage.
+      try { localStorage.removeItem(LOCAL_ORDERS_KEY); } catch (e) {}
+      return [];
     }
 
     function saveLocalOrders() {
-      localStorage.setItem(LOCAL_ORDERS_KEY, JSON.stringify(orders));
+      // Keep order data in memory only; Supabase remains the persistent source of truth.
+      try { localStorage.removeItem(LOCAL_ORDERS_KEY); } catch (e) {}
     }
 
     function formatRD(amount) {
@@ -1084,6 +1109,32 @@
       renderCart();
     }
 
+    function clearCart() {
+      if (!cart.length) return;
+      if (!window.confirm("¿Quieres vaciar todos los productos del carrito?")) return;
+      cart = [];
+      updateCartBadge();
+      renderCart();
+    }
+
+    function updateAddressRequirement() {
+      const type = document.getElementById("delivery-type")?.value || "Delivery";
+      const address = document.getElementById("cust-address");
+      const label = document.getElementById("cust-address-label");
+      const help = document.getElementById("address-help");
+      if (!address || !label || !help) return;
+      const required = type === "Delivery";
+      address.required = required;
+      address.minLength = required ? 5 : 0;
+      label.textContent = required ? "Dirección o sector *" : "Referencia (opcional)";
+      address.placeholder = required
+        ? "Ej. Madre Vieja Norte, Calle Duarte #12"
+        : "Opcional: punto de referencia";
+      help.textContent = required
+        ? "Necesitamos tu dirección para coordinar el delivery."
+        : "No necesitas una dirección para esta modalidad.";
+    }
+
     function updateCartBadge() {
       if (!document.getElementById("cart-count")) return;
       const count = cart.reduce((acc, item) => acc + item.qty, 0);
@@ -1096,9 +1147,11 @@
       const totalEl = document.getElementById("cart-total");
       const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
       totalEl.textContent = formatRD(total);
+      const clearButton = document.getElementById("clear-cart-btn");
+      if (clearButton) clearButton.hidden = !cart.length;
 
       if (!cart.length) {
-        container.innerHTML = `<div style="color:var(--text-muted); font-size:0.85rem; padding:14px 0;">Tu carrito está vacío. Agrega algún plato del menú.</div>`;
+        container.innerHTML = `<div style="color:var(--text-muted);font-size:0.85rem;padding:14px 0;">Tu carrito está vacío. Agrega algún plato del menú.</div>`;
         return;
       }
 
@@ -1153,6 +1206,7 @@
         name: item.name,
         price: Number(item.price),
         image_url: item.image_url || null,
+        description: item.description || "",
         category: item.categories?.name || "Otros",
         is_available: item.is_available !== false
       }));
@@ -1187,7 +1241,11 @@
         <div class="menu-grid">${items.map((item) => `
           <article class="menu-card">
             ${item.image_url ? `<img class="menu-product-image" src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy" referrerpolicy="no-referrer">` : ""}
-            <div><div class="menu-item-name">${escapeHtml(item.name)}</div><div class="menu-item-cat">${escapeHtml(item.category)} • Yery Burger</div></div>
+            <div>
+              <div class="menu-item-name">${escapeHtml(item.name)}</div>
+              <div class="menu-item-cat">${escapeHtml(item.category)} • Yery Burger</div>
+              ${item.description ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:5px;">${escapeHtml(item.description)}</div>` : ""}
+            </div>
             <div class="menu-card-footer"><span class="price-tag">${formatRD(item.price)}</span>
               <button class="add-btn" data-add-product="${escapeHtml(item.id)}" ${item.is_available === false ? "disabled" : ""}>${item.is_available === false ? "Agotado" : "+ Agregar"}</button>
             </div>
@@ -1199,22 +1257,45 @@
       e.preventDefault();
       if (!cart.length) { showToast("Agrega al menos un producto al pedido"); return; }
       if (!sbClient) { showToast("No hay conexión con el servidor. Intenta nuevamente."); return; }
+      const deliveryType = document.getElementById("delivery-type").value;
       const orderRequest = {
         customer_name: document.getElementById("cust-name").value.trim(),
         customer_phone: document.getElementById("cust-phone").value.trim(),
-        delivery_type: document.getElementById("delivery-type").value,
+        delivery_type: deliveryType,
         address: document.getElementById("cust-address").value.trim(),
         payment_method: document.getElementById("pay-method").value,
         notes: document.getElementById("cust-notes").value.trim(),
         items: cart.map((item) => ({ id: item.id, qty: item.qty }))
       };
+      const review = [
+        "Confirma los datos de tu pedido:",
+        ...cart.map(item => `${item.qty}x ${item.name} — ${formatRD(item.price * item.qty)}`),
+        `Total: ${formatRD(cart.reduce((sum, item) => sum + item.price * item.qty, 0))}`,
+        `Modalidad: ${deliveryType}`,
+        orderRequest.address ? `Dirección / referencia: ${orderRequest.address}` : "",
+        `Pago seleccionado: ${orderRequest.payment_method}`,
+        "",
+        "El pago no se procesa en línea. ¿Deseas enviar el pedido a cocina?"
+      ].filter(Boolean).join("\n");
+      if (!window.confirm(review)) return;
+      const captchaToken = window.turnstile?.getResponse();
+      if (!captchaToken) {
+        showToast("Completa la verificación de seguridad antes de enviar el pedido.");
+        return;
+      }
       const submitButton = document.querySelector('#checkout-form button[type="submit"]');
       if (submitButton) submitButton.disabled = true;
       try {
-        const { data, error } = await sbClient.rpc("create_customer_order", { p_order: orderRequest });
-        if (error || !data?.order_data || !data?.id) {
-          console.error("Error guardando pedido:", error);
-          showToast(error?.message || "No se pudo validar y guardar el pedido. Intenta nuevamente.");
+        const response = await fetch("/api/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order: orderRequest, turnstileToken: captchaToken })
+        });
+        const result = await response.json().catch(() => ({}));
+        const data = result.data || result;
+        if (!response.ok || !data?.order_data || !data?.id) {
+          showToast(result.error || "No se pudo validar y guardar el pedido. Intenta nuevamente.");
+          window.turnstile?.reset();
           return;
         }
         const savedOrder = { ...data.order_data, _db_id: data.id, created_at: data.created_at };
@@ -1224,9 +1305,11 @@
         renderTracker({ id: savedOrder.id, status: savedOrder.status, updated_at: savedOrder.updated_at });
         playChime();
         showToast(`Orden ${savedOrder.id} guardada (${formatRD(savedOrder.total)}). Conserva tu código de seguimiento.`);
+        window.turnstile?.reset();
       } catch (err) {
         console.error("Error inesperado al crear pedido:", err);
         showToast("No se pudo enviar el pedido. Intenta nuevamente.");
+        window.turnstile?.reset();
       } finally {
         if (submitButton) submitButton.disabled = false;
       }
@@ -1238,20 +1321,26 @@
         return;
       }
       const name = document.getElementById("cust-name").value.trim() || "Cliente";
-      const address = document.getElementById("cust-address").value.trim() || "San Cristóbal";
+      const phone = document.getElementById("cust-phone").value.trim();
+      const deliveryType = document.getElementById("delivery-type").value;
+      const address = document.getElementById("cust-address").value.trim();
+      const payment = document.getElementById("pay-method").value;
       const notes = document.getElementById("cust-notes").value.trim();
-      const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
       const lines = [
         `*Yery Burger — Pedido A Tu Gusto*`,
         `Cliente: ${name}`,
-        `Dirección: ${address}`,
+        phone ? `Teléfono: ${phone}` : "",
+        `Modalidad: ${deliveryType}`,
+        address ? `Dirección / referencia: ${address}` : "",
+        `Pago preferido: ${payment} (por confirmar con el negocio)`,
         ``,
         `*Detalle:*`,
         ...cart.map((i) => `• ${i.qty}x ${i.name} (${formatRD(i.price * i.qty)})`),
         ``,
         `*Total: ${formatRD(total)}*`
-      ];
+      ].filter(Boolean);
       if (notes) lines.push(`Notas: ${notes}`);
 
       const url = `https://wa.me/18095274189?text=${encodeURIComponent(lines.join("\n"))}`;
@@ -1311,13 +1400,26 @@
     async function trackOrder() {
       const token = (document.getElementById("track-input").value || "").trim();
       if (!token) { renderTracker(null); return; }
-      if (!sbClient) { renderTracker(null, "No hay conexión con el servidor."); return; }
-      const { data, error } = await sbClient.rpc("track_order_status", { p_tracking_token: token });
-      if (error || !Array.isArray(data) || !data.length) {
-        renderTracker(null, "No encontramos ese código. Verifica que esté completo.");
+      if (!/^[0-9a-fA-F-]{36}$/.test(token)) {
+        renderTracker(null, "El código de seguimiento no tiene un formato válido.");
         return;
       }
-      renderTracker(data[0]);
+      try {
+        const response = await fetch("/api/track-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trackingToken: token })
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data) || !data.length) {
+          renderTracker(null, "No encontramos ese código. Verifica que esté completo.");
+          return;
+        }
+        renderTracker(data[0]);
+      } catch (error) {
+        console.error("Error consultando seguimiento:", error);
+        renderTracker(null, "No se pudo consultar el estado. Intenta nuevamente.");
+      }
     }
 
     function renderTracker(order, message = "") {
@@ -1507,10 +1609,11 @@
     renderCategories();
     renderMenu();
     renderCart();
+    updateAddressRequirement();
     initSupabase();
     setInterval(() => {
       const token = (document.getElementById("track-input")?.value || "").trim();
-      if (sbClient && token.length === 36) trackOrder();
+      if (token.length === 36) trackOrder();
     }, 15000);
   </script>
 </body>
