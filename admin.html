@@ -852,7 +852,7 @@
     <h2>Acceso administrativo</h2>
     <p>Inicia sesión con la cuenta autorizada de Yery Burger.</p>
     <form id="admin-login-form" onsubmit="adminLogin(event)">
-      <div class="form-group"><label for="admin-email">Correo electrónico</label><input id="admin-email" type="email" autocomplete="username" value="franyellbrito@gmail.com" required /></div>
+      <div class="form-group"><label for="admin-email">Correo electrónico</label><input id="admin-email" type="email" autocomplete="username" required /></div>
       <div class="form-group"><label for="admin-password">Contraseña</label><input id="admin-password" type="password" autocomplete="current-password" required /></div>
       <button class="btn-primary" type="submit" style="width:100%;justify-content:center">Iniciar sesión</button>
       <p id="admin-login-message" role="alert" style="margin:12px 0 0"></p>
@@ -995,7 +995,7 @@
             <div class="manual-fields">
               <label>Nombre del cliente<input id="manual-customer" maxlength="120" required placeholder="Nombre y apellido"></label>
               <label>Teléfono<input id="manual-phone" maxlength="30" placeholder="809-000-0000"></label>
-              <label>Tipo de pedido<select id="manual-delivery"><option value="Local">Consumo en local</option><option value="Pickup">Recoger</option><option value="Delivery">Delivery</option></select></label>
+              <label>Tipo de pedido<select id="manual-delivery"><option value="En local">Consumo en local</option><option value="Pick-up">Recoger</option><option value="Delivery">Delivery</option></select></label>
               <label>Dirección / mesa<input id="manual-address" maxlength="250" placeholder="Dirección o número de mesa"></label>
               <label>Forma de pago<select id="manual-payment"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Por cobrar</option></select></label>
             </div>
@@ -1023,6 +1023,7 @@
             <div class="form-group"><label for="product-category">Categoría</label><select id="product-category" required></select></div>
             <button type="button" class="mini-btn" onclick="addAdminCategory()">+ Crear categoría</button>
             <div class="form-group" style="margin-top:12px"><label for="product-price">Precio (RD$)</label><input id="product-price" type="number" min="0" step="0.01" required /></div>
+            <div class="form-group"><label for="product-description">Descripción / ingredientes</label><textarea id="product-description" rows="3" maxlength="500" placeholder="Describe ingredientes, tamaño, acompañamientos y opciones."></textarea></div>
             <div class="form-group"><label for="product-image">Foto del producto</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewProductImage(event)" /><span class="product-image-help">JPG, PNG o WebP. Máximo 5 MB.</span><img id="product-image-preview" class="product-image-preview" alt="Vista previa de la foto del producto" /><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="product-remove-image" type="checkbox" /> Quitar foto actual</label></div>
             <div class="products-checks">
               <label><input id="product-active" type="checkbox" checked /> Activo</label>
@@ -1748,8 +1749,8 @@
     }
 
     async function adminLogout() {
+      if (sbChannel && sbClient) { await sbClient.removeChannel(sbChannel); sbChannel = null; }
       if (sbClient) await sbClient.auth.signOut();
-      if (sbChannel) { await sbClient.removeChannel(sbChannel); sbChannel = null; }
       orders = [];
       saveLocalOrders();
       renderAdmin();
@@ -2125,6 +2126,7 @@
       document.getElementById("product-name").value = p.name;
       document.getElementById("product-category").value = p.category_id;
       document.getElementById("product-price").value = p.price;
+      document.getElementById("product-description").value = p.description || "";
       document.getElementById("product-active").checked = p.is_active;
       document.getElementById("product-available").checked = p.is_available;
       document.getElementById("product-image").value = "";
@@ -2187,6 +2189,7 @@
       const product = {
         name: document.getElementById("product-name").value.trim(),
         category_id: document.getElementById("product-category").value,
+        description: document.getElementById("product-description").value.trim() || null,
         price: Number(document.getElementById("product-price").value),
         is_active: document.getElementById("product-active").checked,
         is_available: document.getElementById("product-available").checked,
