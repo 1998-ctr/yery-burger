@@ -2096,7 +2096,7 @@
       if (target) target.textContent = "Cargando productos…";
       const [catsResult, productsResult] = await Promise.all([
         sbClient.from("categories").select("id,name").order("sort_order"),
-        sbClient.from("products").select("id,name,price,category_id,image_url,is_active,is_available,sort_order,categories(name)").order("sort_order")
+        sbClient.from("products").select("id,name,description,price,category_id,image_url,is_active,is_available,sort_order,categories(name)").order("sort_order")
       ]);
       if (catsResult.error || productsResult.error) {
         if (target) target.textContent = "No se pudo leer el catálogo. Verifica permisos y exposición de las tablas en Supabase.";
