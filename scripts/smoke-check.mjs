@@ -30,8 +30,10 @@ assert.match(customer, /address\.required = required/);
 assert.match(customer, /id="clear-cart-btn"/);
 assert.doesNotMatch(customer, /create_customer_order|track_order_status/);
 assert.doesNotMatch(customer + admin + kds, /SUPABASE_SERVICE_ROLE_KEY|service_role/);
-assert.doesNotMatch(customer + admin + kds, /setItem\\(LOCAL_ORDERS_KEY/);
-assert.match(customer + admin + kds, /removeItem\\(LOCAL_ORDERS_KEY/);
+for (const html of [customer, admin, kds]) {
+  assert.ok(!html.includes("localStorage.setItem(LOCAL_ORDERS_KEY"), "Customer orders must not be persisted in browser storage");
+  assert.ok(html.includes("localStorage.removeItem(LOCAL_ORDERS_KEY"), "Legacy browser order cache must be removed");
+}
 
 assert.doesNotMatch(admin, /value="franyellbrito@gmail\.com"/);
 assert.match(admin, /product-description/);
