@@ -23,4 +23,6 @@ jobs:
       - name: Check inline JavaScript and production safeguards
         run: node scripts/smoke-check.mjs
       - name: Check Cloudflare Pages Function module syntax
-        run: node --input-type=module --check < functions/api/create-order.js
+        run: |
+          node --input-type=module --check < functions/api/create-order.js
+          node --input-type=module --check < functions/api/track-order.js
