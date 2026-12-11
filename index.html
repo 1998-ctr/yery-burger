@@ -1564,6 +1564,12 @@
       const send = document.getElementById("yery-ai-send");
       const messages = document.getElementById("yery-ai-messages");
       let customerName = "Visitante";
+      let sessionId = localStorage.getItem("yery_ai_session_id");
+
+      if (!sessionId) {
+        sessionId = crypto.randomUUID();
+        localStorage.setItem("yery_ai_session_id", sessionId);
+      }
 
       function addMessage(text, who) {
         const item = document.createElement("div");
@@ -1597,7 +1603,7 @@
           const response = await fetch(YERY_AI_WEBHOOK_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, customerName })
+            body: JSON.stringify({ message, customerName, sessionId })
           });
           if (!response.ok) throw new Error("HTTP " + response.status);
           const data = await response.json();
